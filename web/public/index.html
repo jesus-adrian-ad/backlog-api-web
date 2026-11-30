@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión · Backlog</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Inter:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/backlog.css">
+  <script type="module" src="js/login.js"></script>
+</head>
+<body>
+  <main class="pantalla-centrada">
+    <form id="formulario-login" class="tarjeta-login" hidden>
+      <div class="marca">
+        <span class="marca__mark"><span class="marca__bracket">&lt;</span>YiSoft<span class="marca__bracket">/&gt;</span></span>
+        <span class="marca__etiqueta">Backlog</span>
+      </div>
+      <h1>Iniciar sesión</h1>
+      <div id="alerta-login" class="alerta" role="alert" hidden></div>
+      <label class="campo">Usuario
+        <input name="usuario" type="text" autocomplete="username" required maxlength="50">
+      </label>
+      <label class="campo">Contraseña
+        <input name="password" type="password" autocomplete="current-password" required maxlength="200">
+      </label>
+      <label class="casilla">
+        <input name="recordar" type="checkbox">Mantener sesión
+      </label>
+      <button id="boton-entrar" class="boton boton--primario" type="submit">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>

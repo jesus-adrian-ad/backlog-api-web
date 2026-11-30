@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: backlog-api
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  web:
+    locale: es_MX
+    locale-resolver: fixed
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+backlog:
+  zona-horaria: ${ZONA_HORARIA:America/Mexico_City}
+  sesion:
+    secreto-jwt: ${JWT_SECRET}
+    emisor: backlog-api
+    duracion-access: ${JWT_ACCESS_TTL:15m}
+    duracion-refresh: ${JWT_REFRESH_TTL:7d}
+    cookie-segura: ${COOKIE_SEGURA:true}
+  cors:
+    origenes-permitidos: ${CORS_ORIGENES}
+  usuario-inicial:
+    username: ${BACKLOG_USUARIO}
+    password: ${BACKLOG_PASSWORD}
