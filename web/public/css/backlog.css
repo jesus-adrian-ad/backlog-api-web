@@ -290,6 +290,12 @@ fieldset.campo legend { padding: 0; margin-bottom: 6px; }
 .etiqueta { font-size: 0.75rem; color: var(--yi-tinta-media); background: var(--yi-borde-suave); border-radius: 6px; padding: 2px 8px; display: inline-flex; align-items: center; gap: 6px; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--yi-borde); }
+.pestanas a { min-height: 42px; padding: 0 16px; margin-bottom: -1px; display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--yi-tinta-media); text-decoration: none; border-bottom: 2px solid transparent; }
+.pestanas a:hover { color: var(--yi-tinta); }
+.pestanas a[aria-current="page"] { color: var(--yi-tinta); font-weight: 600; border-bottom-color: var(--yi-azul); }
+.pestanas .contador { background: var(--yi-borde-suave); }
+.columna__nota { font-size: 0.75rem; color: var(--yi-tinta-media); }
 .chip { min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 0.8125rem; cursor: pointer; background: #FFFFFF; color: var(--yi-tinta-media); border: 1px solid var(--yi-campo); }
 .chip[aria-pressed="true"] { background: var(--yi-carbon); color: #FFFFFF; border-color: var(--yi-carbon); }
 

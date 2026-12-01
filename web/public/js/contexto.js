@@ -1,6 +1,6 @@
 /**
  * Contexto de navegación compartido por la lista y el tablero: espacio o proyecto seleccionado,
- * filtros leídos de la URL, encabezado con selector de vista y acciones sobre el proyecto.
+ * filtros leídos de la URL (con la vista de pendientes o hechas), encabezado con selector de vista y acciones sobre el proyecto.
  */
 import { api, consulta } from './api.js';
 import { confirmar } from './dialogos.js';
@@ -9,16 +9,19 @@ import { buscarProyecto } from './layout.js';
 
 export function leerFiltros() {
   const parametros = parametrosUrl();
+  const estado = parametros.getAll('estado');
+  const vista = parametros.get('vista') === 'hechas' || estado.includes('HECHO') ? 'hechas' : 'pendientes';
   return {
+    vista,
     espacioId: numeroParametro('espacioId'),
     proyectoId: numeroParametro('proyectoId'),
-    estado: parametros.getAll('estado'),
+    estado: vista === 'hechas' ? [] : estado,
     prioridad: parametros.get('prioridad') ?? '',
     tipo: parametros.get('tipo') ?? '',
     etiquetaId: numeroParametro('etiquetaId'),
     q: parametros.get('q') ?? '',
     incluirArchivados: parametros.get('incluirArchivados') === 'true',
-    orden: parametros.get('orden') ?? 'COMPROMISO',
+    orden: parametros.get('orden') ?? (vista === 'hechas' ? 'TERMINADO' : 'COMPROMISO'),
     pagina: numeroParametro('pagina') ?? 0
   };
 }

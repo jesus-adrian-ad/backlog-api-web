@@ -38,7 +38,7 @@ import org.springframework.util.StringUtils;
 
 /**
  * Ítem del backlog. Es la raíz de su checklist y concentra las reglas de cambio de estado:
- * un regreso o un bloqueo exige justificación.
+ * un regreso o un bloqueo exige justificación, y {@code hechoEn} guarda cuándo llegó a Hecho mientras siga ahí.
  */
 @Entity
 @Table(name = "item")
@@ -78,6 +78,9 @@ public class Item {
     @Column(name = "fecha_compromiso")
     private LocalDate fechaCompromiso;
 
+    @Column(name = "hecho_en")
+    private Instant hechoEn;
+
     @Column(nullable = false)
     private boolean archivado;
 
@@ -110,7 +113,7 @@ public class Item {
         aplicar(datos, etiquetas);
     }
 
-    EstadoItem cambiarEstado(EstadoItem destino, String justificacion) {
+    EstadoItem cambiarEstado(EstadoItem destino, String justificacion, Instant ahora) {
         if (destino == estado) {
             throw new ConflictoException("El ítem ya está en " + destino);
         }
@@ -119,6 +122,7 @@ public class Item {
         }
         EstadoItem anterior = estado;
         estado = destino;
+        hechoEn = destino == EstadoItem.HECHO ? ahora : null;
         return anterior;
     }
 

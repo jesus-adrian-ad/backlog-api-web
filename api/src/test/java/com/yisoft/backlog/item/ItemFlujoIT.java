@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.yisoft.backlog.soporte.PruebaIntegracion;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,39 @@ class ItemFlujoIT extends PruebaIntegracion {
                 .andExpect(jsonPath("$[0].tipo").value("CAMBIO_ESTADO"))
                 .andExpect(jsonPath("$[0].estadoAnterior").value("HECHO"))
                 .andExpect(jsonPath("$[0].texto").value("QA lo rechazó"));
+    }
+
+    @Test
+    void pasarAHechoRegistraLaFechaYRegresarLaQuita() throws Exception {
+        long itemId = crearItem("Terminable");
+
+        cambiarEstado(itemId, "{\"estado\": \"HECHO\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hechoEn").isNotEmpty());
+        cambiarEstado(itemId, "{\"estado\": \"EN_PROGRESO\", \"justificacion\": \"Faltó un caso\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hechoEn").isEmpty());
+    }
+
+    @Test
+    void hechasRecientesSeFiltranPorFechaYSeOrdenanDeLaMasNuevaALaMasVieja() throws Exception {
+        long primera = crearItem("Primera hecha");
+        long segunda = crearItem("Segunda hecha");
+        crearItem("Pendiente");
+        cambiarEstado(primera, "{\"estado\": \"HECHO\"}").andExpect(status().isOk());
+        cambiarEstado(segunda, "{\"estado\": \"HECHO\"}").andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/items").param("proyectoId", String.valueOf(proyectoId))
+                        .param("estado", "HECHO").param("orden", "TERMINADO")
+                        .param("hechoDesde", LocalDate.now().minusDays(7).toString()).with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[*].id").value(contains((int) segunda, (int) primera)));
+        mvc.perform(get("/api/v1/items").param("proyectoId", String.valueOf(proyectoId))
+                        .param("hechoDesde", LocalDate.now().plusDays(2).toString()).with(jwt()))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+        mvc.perform(get("/api/v1/items").param("proyectoId", String.valueOf(proyectoId))
+                        .param("estado", "BACKLOG", "EN_PROGRESO", "BLOQUEADO").with(jwt()))
+                .andExpect(jsonPath("$.totalElementos").value(1));
     }
 
     @Test

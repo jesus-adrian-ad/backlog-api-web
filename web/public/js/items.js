@@ -1,30 +1,64 @@
 /**
- * Vista lista del backlog: filtros por estado, prioridad, tipo, etiqueta y texto, orden y paginación.
- * Funciona para todos los ítems, un espacio o un proyecto según la URL.
+ * Vista lista del backlog con pestañas de pendientes y hechas. Los pendientes se filtran por uno o varios
+ * estados; las hechas se ordenan por fecha de término. Comparten filtros de prioridad, tipo, etiqueta y texto,
+ * orden y paginación, y funcionan para todos los ítems, un espacio o un proyecto según la URL.
  */
 import { api, consulta } from './api.js';
 import {
-  ESTADOS, PRIORIDADES, TEXTO, TIPOS, etiquetaVisual, fechaCompromiso, h, horas, pildoraEstado, pildoraPrioridad,
-  reemplazar
+  ESTADOS_PENDIENTES, PRIORIDADES, TEXTO, TIPOS, etiquetaVisual, fechaCompromiso, formatearDiaDeInstante, h, horas,
+  pildoraEstado, pildoraPrioridad, reemplazar
 } from './dom.js';
 import { encabezado, leerFiltros, navegar, resolverAmbito } from './contexto.js';
 import { montarApp } from './layout.js';
 
 const TAMANO_PAGINA = 25;
 const ORDENES = [['COMPROMISO', 'Fecha compromiso'], ['PRIORIDAD', 'Prioridad'], ['ACTUALIZADO', 'Actualizado']];
+const ORDENES_HECHAS = [['TERMINADO', 'Fecha de término'], ...ORDENES];
+
+function consultaApi(filtros, vista, tamano) {
+  const pendientes = filtros.estado.length > 0 ? filtros.estado : ESTADOS_PENDIENTES;
+  return consulta({ ...filtros, vista: null, estado: vista === 'hechas' ? ['HECHO'] : pendientes, tamano });
+}
+
+async function contarTotales(filtros, pagina) {
+  const sinEstados = { ...filtros, estado: [], pagina: 0 };
+  const contar = async (vista) => {
+    if (vista === filtros.vista && filtros.estado.length === 0) {
+      return pagina.totalElementos;
+    }
+    return (await api(`/items${consultaApi(sinEstados, vista, 1)}`)).totalElementos;
+  };
+  const [pendientes, hechas] = await Promise.all([contar('pendientes'), contar('hechas')]);
+  return { pendientes, hechas };
+}
+
+function pestanas(filtros, totales) {
+  const pestana = (vista, texto) => h('a', {
+    href: `items.html${consulta({ ...filtros, vista: vista === 'hechas' ? 'hechas' : null, estado: [], orden: null,
+      pagina: 0 })}`,
+    'aria-current': filtros.vista === vista ? 'page' : null
+  }, texto, h('span', { class: 'contador' }, totales[vista]));
+  return h('nav', { class: 'pestanas', 'aria-label': 'Pendientes o hechas' },
+    pestana('pendientes', 'Pendientes'),
+    pestana('hechas', 'Hechas'));
+}
 
 function chipsEstado(filtros) {
-  const opciones = [['', 'Todos'], ...ESTADOS.map((estado) => [estado, TEXTO[estado]])];
-  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrar por estado' },
-    opciones.map(([valor, texto]) => {
-      const activo = valor === '' ? filtros.estado.length === 0 : filtros.estado.includes(valor);
-      return h('button', {
-        type: 'button',
-        class: 'chip',
-        'aria-pressed': String(activo),
-        onclick: () => navegar('items.html', { ...filtros, estado: valor ? [valor] : [], pagina: 0 })
-      }, texto);
-    }));
+  const alternar = (estado) => {
+    const seleccion = filtros.estado.includes(estado)
+      ? filtros.estado.filter((actual) => actual !== estado)
+      : [...filtros.estado, estado];
+    return seleccion.length === ESTADOS_PENDIENTES.length ? [] : seleccion;
+  };
+  const chip = (texto, activo, estado) => h('button', {
+    type: 'button',
+    class: 'chip',
+    'aria-pressed': String(activo),
+    onclick: () => navegar('items.html', { ...filtros, estado, pagina: 0 })
+  }, texto);
+  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrar por estado (puedes elegir varios)' },
+    chip('Todos', filtros.estado.length === 0, []),
+    ESTADOS_PENDIENTES.map((estado) => chip(TEXTO[estado], filtros.estado.includes(estado), alternar(estado))));
 }
 
 function selector(nombre, etiqueta, opciones, valor) {
@@ -44,7 +78,7 @@ function formularioFiltros(filtros, etiquetas) {
     selector('prioridad', 'Prioridad', [['', 'Todas'], ...PRIORIDADES.map((p) => [p, TEXTO[p]])], filtros.prioridad),
     selector('tipo', 'Tipo', [['', 'Todos'], ...TIPOS.map((t) => [t, TEXTO[t]])], filtros.tipo),
     selector('etiquetaId', 'Etiqueta', [['', 'Todas'], ...etiquetas.map((e) => [e.id, e.nombre])], filtros.etiquetaId),
-    selector('orden', 'Ordenar por', ORDENES, filtros.orden),
+    selector('orden', 'Ordenar por', filtros.vista === 'hechas' ? ORDENES_HECHAS : ORDENES, filtros.orden),
     h('label', { class: 'casilla' }, archivados, 'Mostrar archivados'),
     h('button', { type: 'submit', class: 'boton boton--secundario' }, 'Aplicar'));
   const aplicar = () => {
@@ -72,12 +106,13 @@ function formularioFiltros(filtros, etiquetas) {
   return formulario;
 }
 
-function tabla(pagina, mostrarProyecto) {
+function tabla(pagina, mostrarProyecto, hechas) {
   if (pagina.contenido.length === 0) {
-    return h('div', { class: 'panel' }, h('p', { class: 'vacio' }, 'No hay ítems con estos filtros.'));
+    const mensaje = hechas ? 'Aún no hay ítems hechos con estos filtros.' : 'No hay ítems pendientes con estos filtros.';
+    return h('div', { class: 'panel' }, h('p', { class: 'vacio' }, mensaje));
   }
-  const encabezados = ['Título', mostrarProyecto && 'Proyecto', 'Tipo', 'Estado', 'Prioridad', 'Etiquetas', 'Est.',
-    'Checklist', 'Compromiso'].filter(Boolean);
+  const encabezados = ['Título', mostrarProyecto && 'Proyecto', 'Tipo', hechas ? 'Terminado' : 'Estado', 'Prioridad',
+    'Etiquetas', 'Est.', 'Checklist', 'Compromiso'].filter(Boolean);
   return h('div', { class: 'panel panel--sin-padding tabla-contenedor' },
     h('table', { class: 'tabla' },
       h('thead', {}, h('tr', {}, encabezados.map((texto) => h('th', { scope: 'col' }, texto)))),
@@ -85,7 +120,7 @@ function tabla(pagina, mostrarProyecto) {
         h('td', {}, h('a', { href: `item.html?id=${item.id}` }, item.titulo)),
         mostrarProyecto && h('td', { class: 'texto-tenue' }, `${item.espacioNombre} · ${item.proyectoNombre}`),
         h('td', {}, TEXTO[item.tipo]),
-        h('td', {}, pildoraEstado(item.estado)),
+        h('td', {}, hechas ? formatearDiaDeInstante(item.hechoEn) : pildoraEstado(item.estado)),
         h('td', {}, pildoraPrioridad(item.prioridad)),
         h('td', {}, h('span', { class: 'chips' }, item.etiquetas.map(etiquetaVisual))),
         h('td', {}, horas(item.estimacionHoras)),
@@ -116,13 +151,16 @@ async function iniciar() {
   const [ambito, etiquetas, pagina] = await Promise.all([
     resolverAmbito(filtros, app),
     api('/etiquetas'),
-    api(`/items${consulta({ ...filtros, tamano: TAMANO_PAGINA })}`)
+    api(`/items${consultaApi(filtros, filtros.vista, TAMANO_PAGINA)}`)
   ]);
+  const totales = await contarTotales(filtros, pagina);
+  const hechas = filtros.vista === 'hechas';
   reemplazar(principal,
     encabezado('items', ambito, filtros),
-    chipsEstado(filtros),
+    pestanas(filtros, totales),
+    !hechas && chipsEstado(filtros),
     formularioFiltros(filtros, etiquetas),
-    tabla(pagina, !filtros.proyectoId),
+    tabla(pagina, !filtros.proyectoId, hechas),
     paginacion(pagina, filtros));
   principal.removeAttribute('aria-busy');
 }

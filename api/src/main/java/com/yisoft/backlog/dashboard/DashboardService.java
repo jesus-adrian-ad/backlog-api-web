@@ -73,15 +73,15 @@ public class DashboardService {
     private List<ItemResumenResponse> proximos() {
         ItemFiltro filtro = new ItemFiltro(null, null,
                 Set.of(EstadoItem.BACKLOG, EstadoItem.EN_PROGRESO, EstadoItem.BLOQUEADO),
-                null, null, null, null, false, OrdenItems.COMPROMISO);
+                null, null, null, null, null, false, OrdenItems.COMPROMISO);
         return itemService.buscar(filtro, PageRequest.of(0, LIMITE_LISTAS)).contenido().stream()
                 .filter(item -> item.fechaCompromiso() != null)
                 .toList();
     }
 
     private List<ItemResumenResponse> bloqueados() {
-        ItemFiltro filtro = new ItemFiltro(null, null, Set.of(EstadoItem.BLOQUEADO), null, null, null, null, false,
-                OrdenItems.ACTUALIZADO);
+        ItemFiltro filtro = new ItemFiltro(null, null, Set.of(EstadoItem.BLOQUEADO), null, null, null, null, null,
+                false, OrdenItems.ACTUALIZADO);
         return itemService.buscar(filtro, PageRequest.of(0, LIMITE_LISTAS)).contenido();
     }
 

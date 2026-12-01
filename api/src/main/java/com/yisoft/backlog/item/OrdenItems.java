@@ -6,5 +6,6 @@ package com.yisoft.backlog.item;
 public enum OrdenItems {
     COMPROMISO,
     PRIORIDAD,
-    ACTUALIZADO
+    ACTUALIZADO,
+    TERMINADO
 }

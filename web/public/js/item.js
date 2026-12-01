@@ -225,6 +225,7 @@ function pintarAcciones() {
         item.archivado ? 'Restaurar' : 'Archivar')),
     item && h('div', { class: 'metadatos' },
       h('span', {}, `Creado ${formatearInstante(item.creadoEn)}`),
+      item.hechoEn && h('span', {}, `Terminado ${formatearInstante(item.hechoEn)}`),
       h('span', {}, `Actualizado ${formatearInstante(item.actualizadoEn)}`)));
 }
 

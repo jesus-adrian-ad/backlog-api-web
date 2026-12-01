@@ -1,18 +1,20 @@
 /**
  * Tablero kanban por estado. Una tarjeta se puede mover a cualquier estado; regresarla o bloquearla
- * pide una justificación que queda en la bitácora del ítem y se muestra en la tarjeta.
+ * pide una justificación que queda en la bitácora del ítem y se muestra en la tarjeta. La columna Hecho
+ * solo muestra lo terminado en los últimos días; el resto vive en la pestaña Hechas de la lista.
  */
 import { api, consulta } from './api.js';
 import { pedirJustificacion } from './dialogos.js';
 import {
-  ESTADOS, TEXTO, avisar, etiquetaVisual, fechaCompromiso, h, horas, mensajeError, pildoraPrioridad, punto,
-  reemplazar, requiereJustificacion
+  ESTADOS, ESTADOS_PENDIENTES, TEXTO, avisar, etiquetaVisual, fechaCompromiso, fechaLocal, formatearDiaDeInstante, h,
+  horas, mensajeError, pildoraPrioridad, punto, reemplazar, requiereJustificacion
 } from './dom.js';
 import { encabezado, leerFiltros, resolverAmbito } from './contexto.js';
 import { montarApp } from './layout.js';
 
 const COLOR_ESTADO = { BACKLOG: '#8FA3AF', EN_PROGRESO: '#1B4965', BLOQUEADO: '#E08A2E', HECHO: '#2EC486' };
 const MAXIMO_ITEMS = 500;
+const DIAS_HECHAS_RECIENTES = 7;
 
 let estadoVista = { items: [], menuAbierto: null, mostrarProyecto: true, filtros: null, contenedor: null };
 
@@ -76,7 +78,8 @@ function tarjeta(item) {
     h('div', { class: 'tarjeta-item__pie' },
       item.checklistTotal > 0 && h('span', {}, `${item.checklistHechos}/${item.checklistTotal}`),
       item.estimacionHoras !== null && h('span', {}, horas(item.estimacionHoras)),
-      fechaCompromiso(item),
+      item.hechoEn ? h('span', { class: 'fecha' }, `Terminado ${formatearDiaDeInstante(item.hechoEn)}`)
+        : fechaCompromiso(item),
       h('button', {
         type: 'button',
         class: 'boton boton--secundario boton--chico',
@@ -89,31 +92,45 @@ function tarjeta(item) {
     abierto && menuMover(item));
 }
 
-function columna(estado, nuevoItem) {
+function columna(estado, enlaces) {
   const items = estadoVista.items.filter((item) => item.estado === estado);
+  const esHecho = estado === 'HECHO';
   return h('section', { class: 'columna', 'aria-label': TEXTO[estado] },
     h('div', { class: 'columna__cabecera' },
       punto(COLOR_ESTADO[estado]),
       h('h2', {}, TEXTO[estado]),
       h('span', { class: 'contador' }, items.length)),
+    esHecho && h('p', { class: 'columna__nota' }, `Terminado en los últimos ${DIAS_HECHAS_RECIENTES} días`),
     items.map(tarjeta),
-    estado === 'BACKLOG' && h('a', { class: 'boton boton--secundario boton--chico', href: nuevoItem }, '+ Nuevo ítem'));
+    estado === 'BACKLOG' && h('a', { class: 'boton boton--secundario boton--chico', href: enlaces.nuevoItem },
+      '+ Nuevo ítem'),
+    esHecho && h('a', { class: 'boton boton--secundario boton--chico', href: enlaces.hechas }, 'Ver todas las hechas'));
 }
 
 function pintar() {
-  const nuevoItem = estadoVista.filtros.proyectoId
-    ? `item.html?proyectoId=${estadoVista.filtros.proyectoId}`
-    : `item.html${consulta({ espacioId: estadoVista.filtros.espacioId })}`;
+  const { espacioId, proyectoId } = estadoVista.filtros;
+  const enlaces = {
+    nuevoItem: proyectoId ? `item.html?proyectoId=${proyectoId}` : `item.html${consulta({ espacioId })}`,
+    hechas: `items.html${consulta({ espacioId, proyectoId, vista: 'hechas' })}`
+  };
   reemplazar(estadoVista.contenedor,
-    h('div', { class: 'tablero' }, ESTADOS.map((estado) => columna(estado, nuevoItem))));
+    h('div', { class: 'tablero' }, ESTADOS.map((estado) => columna(estado, enlaces))));
+}
+
+function inicioHechasRecientes() {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() - (DIAS_HECHAS_RECIENTES - 1));
+  return fechaLocal(fecha);
 }
 
 async function cargar() {
   const { espacioId, proyectoId, prioridad, tipo, etiquetaId, q } = estadoVista.filtros;
-  const pagina = await api(`/items${consulta({
-    espacioId, proyectoId, prioridad, tipo, etiquetaId, q, orden: 'PRIORIDAD', tamano: MAXIMO_ITEMS
-  })}`);
-  estadoVista.items = pagina.contenido;
+  const comunes = { espacioId, proyectoId, prioridad, tipo, etiquetaId, q, tamano: MAXIMO_ITEMS };
+  const [pendientes, hechas] = await Promise.all([
+    api(`/items${consulta({ ...comunes, estado: ESTADOS_PENDIENTES, orden: 'PRIORIDAD' })}`),
+    api(`/items${consulta({ ...comunes, estado: ['HECHO'], hechoDesde: inicioHechasRecientes(), orden: 'TERMINADO' })}`)
+  ]);
+  estadoVista.items = [...pendientes.contenido, ...hechas.contenido];
   pintar();
 }
 

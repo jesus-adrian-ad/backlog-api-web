@@ -4,9 +4,11 @@ import com.yisoft.backlog.common.web.PaginaResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.time.LocalDate;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,12 +41,13 @@ public class ItemController {
             @RequestParam(required = false) TipoItem tipo,
             @RequestParam(required = false) Long etiquetaId,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hechoDesde,
             @RequestParam(defaultValue = "false") boolean incluirArchivados,
             @RequestParam(defaultValue = "COMPROMISO") OrdenItems orden,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "50") @Min(1) @Max(500) int tamano) {
         ItemFiltro filtro = new ItemFiltro(espacioId, proyectoId, estado, prioridad, tipo, etiquetaId, q,
-                incluirArchivados, orden);
+                hechoDesde, incluirArchivados, orden);
         return itemService.buscar(filtro, PageRequest.of(pagina, tamano));
     }
 

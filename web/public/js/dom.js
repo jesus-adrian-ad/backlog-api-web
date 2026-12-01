@@ -3,6 +3,7 @@
  * formato de fechas, avisos y la regla de justificación de cambios de estado.
  */
 export const ESTADOS = ['BACKLOG', 'EN_PROGRESO', 'BLOQUEADO', 'HECHO'];
+export const ESTADOS_PENDIENTES = ['BACKLOG', 'EN_PROGRESO', 'BLOQUEADO'];
 export const PRIORIDADES = ['ALTA', 'MEDIA', 'BAJA'];
 export const TIPOS = ['FEATURE', 'BUG', 'TAREA', 'DEUDA_TECNICA'];
 
@@ -106,6 +107,15 @@ export function formatearInstante(instante) {
   const fecha = new Date(instante);
   const hora = fecha.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
   return `${String(fecha.getDate()).padStart(2, '0')} ${MESES[fecha.getMonth()]} ${fecha.getFullYear()}, ${hora}`;
+}
+
+export function fechaLocal(fecha) {
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  return `${fecha.getFullYear()}-${mes}-${String(fecha.getDate()).padStart(2, '0')}`;
+}
+
+export function formatearDiaDeInstante(instante) {
+  return instante ? formatearFecha(fechaLocal(new Date(instante))) : '—';
 }
 
 export function fechaCompromiso(item) {

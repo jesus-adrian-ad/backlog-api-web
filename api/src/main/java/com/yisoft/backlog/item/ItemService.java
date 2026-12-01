@@ -38,7 +38,7 @@ public class ItemService {
 
     @Transactional(readOnly = true)
     public PaginaResponse<ItemResumenResponse> buscar(ItemFiltro filtro, Pageable paginacion) {
-        Page<Item> pagina = itemRepository.findAll(ItemEspecificaciones.de(filtro), paginacion);
+        Page<Item> pagina = itemRepository.findAll(ItemEspecificaciones.de(filtro, clock.getZone()), paginacion);
         return PaginaResponse.de(pagina, this::aResumenes);
     }
 
@@ -87,7 +87,7 @@ public class ItemService {
     public ItemResponse cambiarEstado(Long id, CambioEstadoRequest solicitud) {
         Item item = obtener(id);
         String justificacion = normalizar(solicitud.justificacion());
-        EstadoItem anterior = item.cambiarEstado(solicitud.estado(), justificacion);
+        EstadoItem anterior = item.cambiarEstado(solicitud.estado(), justificacion, clock.instant());
         comentarioRepository.save(Comentario.cambioDeEstado(item, anterior, solicitud.estado(), justificacion));
         return aResponse(item);
     }

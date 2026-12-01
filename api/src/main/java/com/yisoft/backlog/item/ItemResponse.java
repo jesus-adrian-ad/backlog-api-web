@@ -24,6 +24,7 @@ public record ItemResponse(
         BigDecimal estimacionHoras,
         LocalDate fechaCompromiso,
         boolean vencido,
+        Instant hechoEn,
         List<EtiquetaResponse> etiquetas,
         List<ChecklistItemResponse> checklist,
         boolean archivado,
