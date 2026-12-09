@@ -1,20 +1,38 @@
 /**
- * Lección de un curso: contenido en Markdown, índice del curso, repaso en pestañas (preguntas de opción múltiple,
- * tarjetas de memoria, casos de trabajo y ejercicios, incluidos los autoevaluables que se copian a un compilador
- * con el enunciado y el caso esperado, nunca con la solución), marcar como completada, navegación anterior y
- * siguiente, y apuntes vinculados a la lección en el módulo de Notas.
+ * Lección de un curso: contenido en Markdown con accesos a cada sección de la plantilla, índice del curso,
+ * repaso en pestañas (preguntas de entrevista de opción múltiple, ejercicios de estructuras de datos, ejercicios
+ * de entrevista ordenados por nivel, tarjetas de memoria y casos de trabajo; los autoevaluables se copian a un
+ * compilador con el enunciado y el caso esperado, nunca con la solución), marcar como completada, navegación
+ * anterior y siguiente, y apuntes vinculados a la lección en el módulo de Notas.
  */
 import { api } from './api.js';
 import { montarCursos } from './cursos-comun.js';
 import { TRAZOS, avisar, barraAvance, h, icono, mensajeError, numeroParametro, reemplazar } from './dom.js';
 import { renderizar } from './markdown.js';
 
+const EJERCICIOS = ['EJERCICIO', 'AUTOEVALUABLE'];
+
 const PESTANAS = [
-  { clave: 'preguntas', texto: 'Preguntas', tipos: ['PREGUNTA'] },
-  { clave: 'tarjetas', texto: 'Tarjetas', tipos: ['TARJETA'] },
-  { clave: 'casos', texto: 'Casos', tipos: ['CASO'] },
-  { clave: 'ejercicios', texto: 'Ejercicios', tipos: ['EJERCICIO', 'AUTOEVALUABLE'] }
+  { clave: 'preguntas', texto: 'Preguntas de entrevista', incluye: (elemento) => elemento.tipo === 'PREGUNTA' },
+  {
+    clave: 'estructuras',
+    texto: 'Estructuras de datos',
+    incluye: (elemento) => EJERCICIOS.includes(elemento.tipo) && elemento.categoria === 'ESTRUCTURAS'
+  },
+  {
+    clave: 'entrevista',
+    texto: 'Ejercicios de entrevista',
+    incluye: (elemento) => EJERCICIOS.includes(elemento.tipo) && elemento.categoria !== 'ESTRUCTURAS'
+  },
+  { clave: 'tarjetas', texto: 'Tarjetas', incluye: (elemento) => elemento.tipo === 'TARJETA' },
+  { clave: 'casos', texto: 'Casos', incluye: (elemento) => elemento.tipo === 'CASO' }
 ];
+
+const NIVELES = {
+  BASICO: { texto: 'Básico', orden: 0 },
+  INTERMEDIO: { texto: 'Intermedio', orden: 1 },
+  ENTREVISTA: { texto: 'Entrevista', orden: 2 }
+};
 
 const vista = { leccion: null, contenedor: null, pestana: null, notas: [] };
 
@@ -80,17 +98,23 @@ async function copiar(codigo, boton) {
   }
 }
 
+function etiquetasEjercicio(elemento) {
+  return h('span', { class: 'etiquetas-ejercicio' },
+    elemento.nivel && h('span', { class: `chip-nivel chip-nivel--${elemento.nivel.toLowerCase()}` }, NIVELES[elemento.nivel].texto),
+    h('span', { class: 'chip-mini' }, elemento.tipo === 'AUTOEVALUABLE' ? 'Autoevaluable' : 'Ejercicio'));
+}
+
 function ejercicio(elemento) {
   if (elemento.tipo === 'EJERCICIO') {
     return h('article', { class: 'repaso__tarjeta' },
-      h('span', { class: 'chip-mini' }, 'Ejercicio'),
+      etiquetasEjercicio(elemento),
       h('div', { class: 'md repaso__enunciado' }, renderizar(elemento.enunciado)));
   }
   const boton = h('button', { type: 'button', class: 'boton boton--secundario boton--chico' }, 'Copiar');
   boton.addEventListener('click', () => copiar(elemento.codigo, boton));
   return h('article', { class: 'repaso__tarjeta' },
     h('div', { class: 'seccion-titulo' },
-      h('span', { class: 'chip-mini chip-mini--azul' }, 'Autoevaluable'),
+      etiquetasEjercicio(elemento),
       boton),
     elemento.enunciado && h('div', { class: 'md repaso__enunciado' }, renderizar(elemento.enunciado)),
     h('pre', { class: 'md-codigo codigo-ejercicio' }, h('code', {}, elemento.codigo)),
@@ -108,12 +132,14 @@ function contenidoPestana(clave, elementos) {
   if (clave === 'casos') {
     return elementos.map((elemento, indice) => revelable(elemento, indice, { textoBoton: 'Ver cómo lo resolvería', clase: '' }));
   }
-  return elementos.map(ejercicio);
+  return [...elementos]
+    .sort((a, b) => (NIVELES[a.nivel]?.orden ?? -1) - (NIVELES[b.nivel]?.orden ?? -1))
+    .map(ejercicio);
 }
 
 function repaso(leccion) {
   const disponibles = PESTANAS
-    .map((pestana) => ({ ...pestana, elementos: leccion.repaso.filter((elemento) => pestana.tipos.includes(elemento.tipo)) }))
+    .map((pestana) => ({ ...pestana, elementos: leccion.repaso.filter(pestana.incluye) }))
     .filter((pestana) => pestana.elementos.length > 0);
   if (disponibles.length === 0) {
     return null;
@@ -193,6 +219,19 @@ function apuntes() {
         icono(TRAZOS.nota, 16), h('span', {}, nota.titulo)))));
 }
 
+function contenido(leccion) {
+  const articulo = h('article', { class: 'panel md contenido-leccion' }, renderizar(leccion.contenido));
+  const secciones = [...articulo.querySelectorAll(':scope > h3')];
+  secciones.forEach((titulo, posicion) => {
+    titulo.id = `seccion-${posicion + 1}`;
+  });
+  return [
+    secciones.length > 1 && h('nav', { class: 'secciones-leccion', 'aria-label': 'En esta lección' },
+      secciones.map((titulo) => h('a', { class: 'chip-seccion', href: `#${titulo.id}` }, titulo.textContent))),
+    articulo
+  ];
+}
+
 function indice(leccion) {
   return h('nav', { class: 'panel indice-leccion', 'aria-label': 'Lecciones del curso' },
     h('h2', { class: 'panel__titulo' }, 'Lecciones'),
@@ -230,7 +269,7 @@ function pintar() {
         }, leccion.completada ? '✓ Completada' : 'Marcar como completada'))),
     h('div', { class: 'leccion-cuerpo' },
       h('div', { class: 'leccion-principal' },
-        h('article', { class: 'panel md contenido-leccion' }, renderizar(leccion.contenido)),
+        contenido(leccion),
         repaso(leccion),
         h('nav', { class: 'navegacion-leccion', 'aria-label': 'Navegación entre lecciones' },
           leccion.anteriorId

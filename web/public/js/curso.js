@@ -4,7 +4,7 @@
  * avance y eliminar el curso.
  */
 import { api, descargar } from './api.js';
-import { TEXTO_ESTADO, claseMeta, importarCurso, montarCursos, textoMeta } from './cursos-comun.js';
+import { TEXTO_ESTADO, claseMeta, importarPaquete, irAlResultado, montarCursos, textoMeta } from './cursos-comun.js';
 import { abrirFormulario, confirmar, elegirVarios } from './dialogos.js';
 import { TRAZOS, avisar, barraAvance, formatearInstante, h, icono, mensajeError, numeroParametro, reemplazar } from './dom.js';
 
@@ -166,18 +166,18 @@ function pintar() {
         curso.descripcion && h('p', { class: 'texto-tenue encabezado__descripcion' }, curso.descripcion)),
       h('div', { class: 'encabezado__acciones' },
         h('button', { type: 'button', class: 'boton boton--secundario', onclick: eliminar }, 'Eliminar'),
-        h('button', { type: 'button', class: 'boton boton--secundario', onclick: () => importarCurso(reimportado) },
+        h('button', { type: 'button', class: 'boton boton--secundario', onclick: () => importarPaquete(reimportado) },
           icono(TRAZOS.subir, 16), 'Reimportar'),
         h('button', { type: 'button', class: 'boton boton--secundario', onclick: exportar }, icono(TRAZOS.descargar, 16), 'Exportar .zip'))),
     h('div', { class: 'curso-cuerpo' }, temario(curso), lateralDerecho(curso)));
   document.title = `${curso.titulo} · YiSoft Core`;
 }
 
-function reimportado(curso) {
-  if (curso.id === vista.curso.id) {
+function reimportado(resultado) {
+  if (!resultado.ruta && resultado.cursos[0].curso.id === vista.curso.id) {
     cargar();
   } else {
-    window.location.href = `curso.html?id=${curso.id}`;
+    irAlResultado(resultado);
   }
 }
 

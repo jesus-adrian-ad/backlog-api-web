@@ -3,7 +3,7 @@
  * necesario y catálogo de cursos propios con importación de paquetes .zip.
  */
 import { api } from './api.js';
-import { TEXTO_ESTADO, claseMeta, crearRuta, importarCurso, montarCursos, textoMeta } from './cursos-comun.js';
+import { TEXTO_ESTADO, claseMeta, crearRuta, importarPaquete, montarCursos, textoMeta } from './cursos-comun.js';
 import { barraAvance, h, reemplazar } from './dom.js';
 
 const MAXIMO_CONTINUAR = 3;
@@ -62,14 +62,14 @@ function metas(cursos, listaRutas) {
         h('span', {}, textoMeta(elemento.meta)))));
 }
 
-function catalogo(cursos, recargar) {
+function catalogo(cursos) {
   return h('section', { class: 'panel panel--sin-padding cursos-seccion', id: 'catalogo', 'aria-labelledby': 'catalogo-titulo' },
     h('div', { class: 'seccion-titulo catalogo__cabecera' },
       h('h2', { id: 'catalogo-titulo' }, 'Catálogo de cursos'),
-      h('button', { type: 'button', class: 'boton boton--primario boton--chico', onclick: () => importarCurso(recargar) },
-        'Importar curso (.zip)')),
+      h('button', { type: 'button', class: 'boton boton--primario boton--chico', onclick: () => importarPaquete() },
+        'Importar curso o ruta (.zip)')),
     cursos.length === 0
-      ? h('p', { class: 'vacio catalogo__vacio' }, 'Aún no tienes cursos. Importa el paquete .zip del primero.')
+      ? h('p', { class: 'vacio catalogo__vacio' }, 'Aún no tienes cursos. Importa el paquete .zip de un curso o de una ruta.')
       : h('div', { class: 'tabla-contenedor' },
         h('table', { class: 'tabla tabla--catalogo' },
           h('thead', {}, h('tr', {}, ['Curso', 'Lecciones', 'Estado', 'Rutas', 'Avance', 'Meta']
@@ -96,7 +96,7 @@ async function pintar() {
           `${listaRutas.length} ${listaRutas.length === 1 ? 'ruta' : 'rutas'} · ${cursos.length} ${cursos.length === 1 ? 'curso' : 'cursos'} · ${enCurso} en curso`))),
     continuar(cursos),
     h('div', { class: 'dos-columnas dos-columnas--cursos' }, rutas(listaRutas), metas(cursos, listaRutas)),
-    catalogo(cursos, () => window.location.reload()));
+    catalogo(cursos));
   principal.removeAttribute('aria-busy');
 }
 

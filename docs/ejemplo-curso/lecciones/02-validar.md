@@ -9,12 +9,12 @@ El constructor compacto corre antes de asignar los componentes: es el lugar para
 
 ## Repaso
 
-:::ejercicio
+:::ejercicio nivel=basico
 Agrega a `ClienteResponse` una validación que rechace un `id` vacío. Caso esperado:
 `new ClienteResponse(" ", "Ana")` lanza `IllegalArgumentException` con el mensaje «id obligatorio».
 :::
 
-:::autoevaluable
+:::autoevaluable categoria=estructuras nivel=intermedio
 Implementa `normalizar` y ejecuta el `main`: cada caso imprime ✔ o ✘.
 ```java
 /**

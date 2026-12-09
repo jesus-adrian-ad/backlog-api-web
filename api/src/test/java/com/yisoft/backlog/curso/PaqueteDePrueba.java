@@ -80,6 +80,18 @@ final class PaqueteDePrueba {
                 """.formatted(id, id, version, previos);
     }
 
+    static String ruta(String id, String nombre, String cursos) {
+        return """
+                ---
+                id: %s
+                nombre: %s
+                cursos: [%s]
+                ---
+
+                Descripción de la ruta.
+                """.formatted(id, nombre, cursos);
+    }
+
     static String leccion(String id, String titulo, String repaso) {
         return """
                 ---

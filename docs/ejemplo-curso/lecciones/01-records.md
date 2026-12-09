@@ -5,13 +5,35 @@ seccion: Fundamentos
 minutos: 15
 ---
 
+## Explicación
+
 Un **record** es una clase inmutable con constructor, accesores, `equals`, `hashCode` y `toString`
-generados. Encaja como DTO de entrada y salida en un controlador.
+generados a partir de sus componentes.
+
+## ¿Por qué se usa?
+
+Para modelar datos que solo viajan: DTO de entrada y salida de un controlador, resultados de una consulta o
+mensajes entre capas.
+
+## ¿Qué resuelve?
+
+Elimina el código repetido de getters, `equals` y `hashCode`, y evita errores al olvidar actualizarlos.
+
+## Ejemplos
 
 ```java
 public record ClienteResponse(String id, String nombre) {
 }
 ```
+
+## Lecciones aprendidas
+
+- Un record no sirve como entidad JPA: no tiene constructor vacío ni campos mutables.
+- Si un componente es una lista, el record no la vuelve inmutable; usa `List.copyOf` en el constructor.
+
+## Recursos externos
+
+- [JEP 395: Records](https://openjdk.org/jeps/395)
 
 ## Repaso
 

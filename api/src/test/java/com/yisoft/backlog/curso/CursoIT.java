@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,7 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Módulo de cursos de punta a punta: importar y reimportar conservando avance, errores de formato,
+ * Módulo de cursos de punta a punta: importar y reimportar conservando avance, paquetes de ruta completa, errores de formato,
  * rutas con previos y estados, ciclos, exportación, metas y notas vinculadas a lecciones.
  */
 class CursoIT extends PruebaIntegracion {
@@ -49,23 +50,23 @@ class CursoIT extends PruebaIntegracion {
     void reimportarConservaElAvanceDeLasLeccionesQueSiguenExistiendo() throws Exception {
         String id = "spring-" + sufijo;
         String importado = importar(paquete(id, "1.0", "", "uno", "dos", "tres")).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.cambios.cursoNuevo").value(true))
-                .andExpect(jsonPath("$.curso.totalLecciones").value(3))
+                .andExpect(jsonPath("$.cursos[0].cambios.cursoNuevo").value(true))
+                .andExpect(jsonPath("$.cursos[0].curso.totalLecciones").value(3))
                 .andReturn().getResponse().getContentAsString();
-        long cursoId = idDe(importado, "$.curso.id");
+        long cursoId = idDe(importado, "$.cursos[0].curso.id");
         List<Integer> lecciones = JsonPath.read(consultarCurso(cursoId), "$.lecciones[*].id");
         marcar(lecciones.get(0), true).andExpect(jsonPath("$.completada").value(true));
         marcar(lecciones.get(1), true);
 
         importar(paquete(id, "1.1", "", "uno", "tres", "cuatro")).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.cambios.cursoNuevo").value(false))
-                .andExpect(jsonPath("$.cambios.nuevas").value(1))
-                .andExpect(jsonPath("$.cambios.actualizadas").value(2))
-                .andExpect(jsonPath("$.cambios.eliminadas").value(1))
-                .andExpect(jsonPath("$.cambios.avanceConservado").value(1))
-                .andExpect(jsonPath("$.curso.version").value("1.1"))
-                .andExpect(jsonPath("$.curso.leccionesHechas").value(1))
-                .andExpect(jsonPath("$.curso.avance").value(33));
+                .andExpect(jsonPath("$.cursos[0].cambios.cursoNuevo").value(false))
+                .andExpect(jsonPath("$.cursos[0].cambios.nuevas").value(1))
+                .andExpect(jsonPath("$.cursos[0].cambios.actualizadas").value(2))
+                .andExpect(jsonPath("$.cursos[0].cambios.eliminadas").value(1))
+                .andExpect(jsonPath("$.cursos[0].cambios.avanceConservado").value(1))
+                .andExpect(jsonPath("$.cursos[0].curso.version").value("1.1"))
+                .andExpect(jsonPath("$.cursos[0].curso.leccionesHechas").value(1))
+                .andExpect(jsonPath("$.cursos[0].curso.avance").value(33));
         mvc.perform(get("/api/v1/cursos/" + cursoId).with(jwt()))
                 .andExpect(jsonPath("$.lecciones[*].slug").value(contains("uno", "tres", "cuatro")))
                 .andExpect(jsonPath("$.siguiente.titulo").value("Lección tres"));
@@ -74,7 +75,7 @@ class CursoIT extends PruebaIntegracion {
     @Test
     void leccionDevuelveContenidoRepasoYNavegacion() throws Exception {
         long cursoId = idDe(importar(paquete("repaso-" + sufijo, "1.0", "", "a", "b")).andReturn().getResponse()
-                .getContentAsString(), "$.curso.id");
+                .getContentAsString(), "$.cursos[0].curso.id");
         List<Integer> lecciones = JsonPath.read(consultarCurso(cursoId), "$.lecciones[*].id");
 
         mvc.perform(get("/api/v1/lecciones/" + lecciones.get(0)).with(jwt()))
@@ -99,9 +100,9 @@ class CursoIT extends PruebaIntegracion {
     @Test
     void rutaCalculaEstadosPorPreviosYRechazaCiclos() throws Exception {
         String base = "base-" + sufijo;
-        long baseId = idDe(importar(paquete(base, "1.0", "", "x")).andReturn().getResponse().getContentAsString(), "$.curso.id");
+        long baseId = idDe(importar(paquete(base, "1.0", "", "x")).andReturn().getResponse().getContentAsString(), "$.cursos[0].curso.id");
         long avanzadoId = idDe(importar(paquete("avanzado-" + sufijo, "1.0", base, "y")).andReturn().getResponse()
-                .getContentAsString(), "$.curso.id");
+                .getContentAsString(), "$.cursos[0].curso.id");
         long rutaId = idDe(enviar(post("/api/v1/rutas"), "{\"nombre\": \"Ruta " + sufijo + "\"}"), "$.id");
         enviar(post("/api/v1/rutas/" + rutaId + "/cursos"), "{\"cursoId\": " + baseId + "}");
         enviar(post("/api/v1/rutas/" + rutaId + "/cursos"), "{\"cursoId\": " + avanzadoId + "}");
@@ -125,21 +126,21 @@ class CursoIT extends PruebaIntegracion {
     void exportarGeneraUnPaqueteQueSePuedeVolverAImportar() throws Exception {
         String id = "exporta-" + sufijo;
         long cursoId = idDe(importar(paquete(id, "3.0", "", "a", "b")).andReturn().getResponse().getContentAsString(),
-                "$.curso.id");
+                "$.cursos[0].curso.id");
 
         byte[] zip = mvc.perform(get("/api/v1/cursos/" + cursoId + "/exportar").with(jwt()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
 
         assertThat(PaqueteDePrueba.leer(zip)).containsKeys("curso.md", "lecciones/01-a.md", "lecciones/02-b.md");
-        importar(zip).andExpect(jsonPath("$.cambios.actualizadas").value(2))
-                .andExpect(jsonPath("$.cambios.nuevas").value(0));
+        importar(zip).andExpect(jsonPath("$.cursos[0].cambios.actualizadas").value(2))
+                .andExpect(jsonPath("$.cursos[0].cambios.nuevas").value(0));
     }
 
     @Test
     void metaCalculaElRitmoYUnaNotaSeVinculaALaLeccion() throws Exception {
         long cursoId = idDe(importar(paquete("meta-" + sufijo, "1.0", "", "a", "b", "c")).andReturn().getResponse()
-                .getContentAsString(), "$.curso.id");
+                .getContentAsString(), "$.cursos[0].curso.id");
         mvc.perform(conJson(put("/api/v1/cursos/" + cursoId + "/meta"),
                         "{\"meta\": \"" + LocalDate.now().plusDays(14) + "\"}"))
                 .andExpect(jsonPath("$.meta.leccionesRestantes").value(3))
@@ -152,6 +153,45 @@ class CursoIT extends PruebaIntegracion {
         mvc.perform(get("/api/v1/notas").param("leccionId", String.valueOf(leccion)).with(jwt()))
                 .andExpect(jsonPath("$.contenido[*].id").value(contains((int) nota)))
                 .andExpect(jsonPath("$.contenido[0].vinculo.tipo").value("LECCION"));
+    }
+
+    @Test
+    void paqueteDeRutaCreaCursosYRutaYAlReimportarConservaAvanceYMeta() throws Exception {
+        String ruta = "ruta-" + sufijo;
+        String uno = "uno-" + sufijo;
+        String dos = "dos-" + sufijo;
+        String pendiente = "pendiente-" + sufijo;
+        Map<String, String> archivos = new LinkedHashMap<>();
+        archivos.put("ruta.md", PaqueteDePrueba.ruta(ruta, "Ruta importada " + sufijo, uno + ", " + dos + ", " + pendiente));
+        archivos.put(uno + "/curso.md", PaqueteDePrueba.curso(uno, "1.0", ""));
+        archivos.put(uno + "/lecciones/01-a.md", PaqueteDePrueba.leccion("a", "A", PaqueteDePrueba.REPASO_COMPLETO));
+        archivos.put(dos + "/curso.md", PaqueteDePrueba.curso(dos, "1.0", uno));
+        archivos.put(dos + "/lecciones/01-b.md", PaqueteDePrueba.leccion("b", "B", ""));
+
+        String primera = importar(PaqueteDePrueba.zip(archivos)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rutaNueva").value(true))
+                .andExpect(jsonPath("$.ruta.nombre").value("Ruta importada " + sufijo))
+                .andExpect(jsonPath("$.ruta.cursos").value(2))
+                .andExpect(jsonPath("$.cursos.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        long rutaId = idDe(primera, "$.ruta.id");
+        List<Integer> unoIds = JsonPath.read(primera, "$.cursos[?(@.curso.titulo == 'Curso " + uno + "')].curso.id");
+        long unoId = unoIds.getFirst();
+        marcar(JsonPath.read(consultarCurso(unoId), "$.lecciones[0].id"), true);
+        String meta = LocalDate.now().plusDays(30).toString();
+        enviar(put("/api/v1/rutas/" + rutaId), "{\"nombre\": \"Ruta importada " + sufijo + "\", \"meta\": \"" + meta + "\"}");
+
+        archivos.put(pendiente + "/curso.md", PaqueteDePrueba.curso(pendiente, "1.0", dos));
+        archivos.put(pendiente + "/lecciones/01-c.md", PaqueteDePrueba.leccion("c", "C", ""));
+        importar(PaqueteDePrueba.zip(archivos)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rutaNueva").value(false))
+                .andExpect(jsonPath("$.ruta.id").value((int) rutaId))
+                .andExpect(jsonPath("$.ruta.cursos").value(3))
+                .andExpect(jsonPath("$.cursos[?(@.cambios.cursoNuevo == true)]", hasSize(1)))
+                .andExpect(jsonPath("$.cursos[?(@.cambios.avanceConservado == 1)]", hasSize(1)));
+        mvc.perform(get("/api/v1/rutas/" + rutaId).with(jwt()))
+                .andExpect(jsonPath("$.meta.meta").value(meta))
+                .andExpect(jsonPath("$.nodos.length()").value(3));
     }
 
     private byte[] paquete(String id, String version, String previos, String... lecciones) {

@@ -834,3 +834,16 @@ legend.repaso__enunciado { font-weight: 600; }
   .fila-ruta__meta { text-align: left; }
   .encabezado__acciones { width: 100%; }
 }
+
+.secciones-leccion { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-seccion { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--yi-borde); background: #FFFFFF; color: var(--yi-tinta-media); font-size: 0.75rem; font-weight: 600; text-decoration: none; }
+.chip-seccion:hover { border-color: var(--yi-azul); color: var(--yi-azul); }
+.contenido-leccion > h3 { scroll-margin-top: 16px; }
+.etiquetas-ejercicio { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.repaso__tarjeta > .etiquetas-ejercicio { align-self: flex-start; }
+.chip-nivel { display: inline-flex; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+.chip-nivel--basico { background: var(--yi-verde-claro); color: var(--yi-verde-texto); }
+.chip-nivel--intermedio { background: var(--yi-azul-claro); color: var(--yi-azul); }
+.chip-nivel--entrevista { background: var(--yi-naranja-claro); color: var(--yi-naranja-texto); }
+.repaso .pestana { flex: none; white-space: nowrap; }
+.repaso__tarjeta > .seccion-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

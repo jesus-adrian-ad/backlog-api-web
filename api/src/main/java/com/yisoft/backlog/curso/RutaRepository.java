@@ -1,6 +1,7 @@
 package com.yisoft.backlog.curso;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -9,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface RutaRepository extends JpaRepository<Ruta, Long> {
 
     List<Ruta> findAllByOrderByNombreAsc();
+
+    Optional<Ruta> findBySlug(String slug);
 
     boolean existsByNombreIgnoreCase(String nombre);
 

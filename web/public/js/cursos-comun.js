@@ -1,6 +1,6 @@
 /**
  * Piezas compartidas del módulo de cursos: barra lateral (inicio, catálogo y rutas con su avance), alta de rutas,
- * importación de paquetes .zip con el resumen o los errores de formato, y textos de estado y ritmo de metas. En
+ * importación de paquetes .zip de un curso o de una ruta completa con el resumen o los errores de formato, y textos de estado y ritmo de metas. En
  * celular la barra lateral se omite dentro de un curso o lección; la ruta de migas lleva de regreso.
  */
 import { api, consulta } from './api.js';
@@ -62,7 +62,59 @@ export async function crearRuta() {
   }
 }
 
-export function importarCurso(alTerminar) {
+function resumenCurso({ curso, cambios }) {
+  return {
+    subtitulo: cambios.cursoNuevo ? 'Curso importado' : 'Curso actualizado',
+    titulo: `${curso.titulo} · v${curso.version}`,
+    mensaje: cambios.cursoNuevo
+      ? `${curso.totalLecciones} lecciones listas para empezar.`
+      : 'Tu avance se conservó en las lecciones que siguen existiendo.',
+    lista: cambios.cursoNuevo ? [] : [
+      `${cambios.nuevas} lecciones nuevas`,
+      `${cambios.actualizadas} lecciones actualizadas`,
+      `${cambios.eliminadas} lecciones eliminadas`,
+      `${cambios.avanceConservado} lecciones completadas conservan su avance`
+    ]
+  };
+}
+
+function plural(cantidad, singular, varios) {
+  return `${cantidad} ${cantidad === 1 ? singular : varios}`;
+}
+
+function resumenRuta({ ruta, rutaNueva, cursos }) {
+  const suma = (campo) => cursos.reduce((total, { cambios }) => total + cambios[campo], 0);
+  const nuevos = cursos.filter(({ cambios }) => cambios.cursoNuevo);
+  const lecciones = cursos.reduce((total, { curso }) => total + curso.totalLecciones, 0);
+  if (rutaNueva) {
+    return {
+      subtitulo: 'Ruta importada',
+      titulo: ruta.nombre,
+      mensaje: `${plural(cursos.length, 'curso', 'cursos')} y ${plural(lecciones, 'lección', 'lecciones')} listos para empezar.`,
+      lista: ['El mapa se ordena por los cursos previos de cada curso.']
+    };
+  }
+  return {
+    subtitulo: 'Ruta actualizada',
+    titulo: ruta.nombre,
+    mensaje: 'Se agregaron los cursos nuevos y tu avance se conservó.',
+    lista: [
+      nuevos.length > 0
+        ? `${plural(nuevos.length, 'curso nuevo', 'cursos nuevos')}: ${nuevos.map(({ curso }) => curso.titulo).join(', ')}`
+        : 'Sin cursos nuevos',
+      plural(cursos.length - nuevos.length, 'curso actualizado', 'cursos actualizados'),
+      `${plural(suma('nuevas'), 'lección nueva', 'lecciones nuevas')} · ${plural(suma('eliminadas'), 'eliminada', 'eliminadas')}`,
+      `${plural(suma('avanceConservado'), 'lección completada conserva', 'lecciones completadas conservan')} su avance`,
+      ruta.meta ? 'Tu meta de la ruta no se modificó' : null
+    ].filter(Boolean)
+  };
+}
+
+export function irAlResultado({ ruta, cursos }) {
+  window.location.href = ruta ? `ruta.html?id=${ruta.id}` : `curso.html?id=${cursos[0].curso.id}`;
+}
+
+export function importarPaquete(alTerminar = irAlResultado) {
   const selector = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true });
   selector.addEventListener('change', async () => {
     const archivo = selector.files[0];
@@ -73,21 +125,9 @@ export function importarCurso(alTerminar) {
     const formulario = new FormData();
     formulario.append('archivo', archivo);
     try {
-      const { curso, cambios } = await api('/cursos/importar', { metodo: 'POST', cuerpo: formulario });
-      await informar({
-        subtitulo: cambios.cursoNuevo ? 'Curso importado' : 'Curso actualizado',
-        titulo: `${curso.titulo} · v${curso.version}`,
-        mensaje: cambios.cursoNuevo
-          ? `${curso.totalLecciones} lecciones listas para empezar.`
-          : 'Tu avance se conservó en las lecciones que siguen existiendo.',
-        lista: cambios.cursoNuevo ? [] : [
-          `${cambios.nuevas} lecciones nuevas`,
-          `${cambios.actualizadas} lecciones actualizadas`,
-          `${cambios.eliminadas} lecciones eliminadas`,
-          `${cambios.avanceConservado} lecciones completadas conservan su avance`
-        ]
-      });
-      alTerminar(curso);
+      const resultado = await api('/cursos/importar', { metodo: 'POST', cuerpo: formulario });
+      await informar(resultado.ruta ? resumenRuta(resultado) : resumenCurso(resultado.cursos[0]));
+      alTerminar(resultado);
     } catch (error) {
       const errores = error?.problema?.errores;
       if (errores) {
@@ -139,8 +179,7 @@ export async function montarCursos({ activo, rutaId = null }) {
       }),
       h('button', { type: 'button', class: 'lateral__accion', onclick: crearRuta }, '+ Nueva ruta')),
     h('div', { class: 'arbol__pie' },
-      h('button', { type: 'button', class: 'lateral__accion arbol__boton', onclick: () => importarCurso((curso) => {
-        window.location.href = `curso.html?id=${curso.id}`;
-      }) }, icono(TRAZOS.subir, 16), 'Importar curso (.zip)')));
+      h('button', { type: 'button', class: 'lateral__accion arbol__boton', onclick: () => importarPaquete() },
+        icono(TRAZOS.subir, 16), 'Importar curso o ruta (.zip)')));
   return { rutas };
 }

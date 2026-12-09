@@ -22,7 +22,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 /**
  * Ruta de aprendizaje: agrupa cursos del catálogo (un curso puede estar en varias rutas) y tiene meta opcional.
- * El orden sugerido sale de los cursos previos de cada curso, no de la ruta.
+ * El orden sugerido sale de los cursos previos de cada curso, no de la ruta. Las rutas que llegan en un paquete
+ * se identifican por su {@code slug} para actualizarlas al reimportar sin tocar la meta.
  */
 @Entity
 @Table(name = "ruta")
@@ -33,6 +34,9 @@ public class Ruta {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(length = 80, unique = true)
+    private String slug;
 
     @Column(nullable = false, length = 120)
     private String nombre;
@@ -59,6 +63,17 @@ public class Ruta {
 
     Ruta(String nombre, String descripcion, LocalDate meta) {
         actualizar(nombre, descripcion, meta);
+    }
+
+    static Ruta importada(String slug) {
+        Ruta ruta = new Ruta();
+        ruta.slug = slug;
+        return ruta;
+    }
+
+    void aplicar(RutaImportada importada) {
+        this.nombre = importada.nombre();
+        this.descripcion = importada.descripcion();
     }
 
     void actualizar(String nombre, String descripcion, LocalDate meta) {

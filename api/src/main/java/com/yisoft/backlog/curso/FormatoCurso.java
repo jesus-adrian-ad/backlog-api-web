@@ -21,15 +21,18 @@ import java.util.zip.ZipOutputStream;
 import org.springframework.stereotype.Component;
 
 /**
- * Formato de intercambio de cursos propios: un .zip con {@code curso.md} y {@code lecciones/*.md}
- * (cada uno con encabezado de metadatos), donde la sección {@code ## Repaso} de una lección contiene bloques
- * {@code :::pregunta}, {@code :::tarjeta}, {@code :::caso}, {@code :::ejercicio} y {@code :::autoevaluable}.
- * Valida todo el paquete y reporta los errores por archivo y línea; también genera el .zip para exportar.
+ * Formato de intercambio de cursos propios. Un .zip trae un curso ({@code curso.md} y {@code lecciones/*.md}) o
+ * una ruta completa ({@code ruta.md} y una carpeta por curso con esa misma estructura). La sección
+ * {@code ## Repaso} de una lección contiene bloques {@code :::pregunta}, {@code :::tarjeta}, {@code :::caso},
+ * {@code :::ejercicio} y {@code :::autoevaluable}; los dos últimos aceptan {@code nivel=} y {@code categoria=}
+ * en el encabezado. Valida todo el paquete y reporta los errores por archivo y línea; también genera el .zip de
+ * un curso para exportar.
  */
 @Component
 public class FormatoCurso {
 
     static final String ARCHIVO_CURSO = "curso.md";
+    static final String ARCHIVO_RUTA = "ruta.md";
     static final String CARPETA_LECCIONES = "lecciones/";
     static final String ENCABEZADO_REPASO = "## Repaso";
     static final int MAXIMO_ARCHIVOS = 500;
@@ -40,26 +43,17 @@ public class FormatoCurso {
     private static final String CERCA = "```";
     private static final String BLOQUE = ":::";
     private static final String SEPARADOR = "---";
+    private static final Pattern ATRIBUTO = Pattern.compile("([a-z]+)=([a-z]+)");
 
-    public CursoImportado leer(byte[] zip) {
+    public PaqueteImportado leer(byte[] zip) {
         Map<String, String> archivos = descomprimir(zip);
         ErroresFormato errores = new ErroresFormato();
-        String raiz = raizComun(archivos.keySet());
-        String textoCurso = archivos.get(raiz + ARCHIVO_CURSO);
-        if (textoCurso == null) {
-            errores.agregar(ARCHIVO_CURSO, "No se encontró curso.md en la raíz del paquete");
-            errores.lanzarSiHay();
-        }
-        Documento curso = Documento.leer(ARCHIVO_CURSO, textoCurso, errores);
-        String slug = identificador(curso, ARCHIVO_CURSO, errores);
-        String titulo = obligatorio(curso, "titulo", 200, ARCHIVO_CURSO, errores);
-        String version = obligatorio(curso, "version", 30, ARCHIVO_CURSO, errores);
-        List<String> previos = curso.lista("previos");
-        previos.stream().filter(previo -> !IDENTIFICADOR.matcher(previo).matches())
-                .forEach(previo -> errores.agregar(ARCHIVO_CURSO, "Previo con identificador inválido: " + previo));
-        List<LeccionImportada> lecciones = leerLecciones(archivos, raiz, errores);
+        String raizRuta = raiz(archivos.keySet(), ARCHIVO_RUTA);
+        PaqueteImportado paquete = raizRuta == null
+                ? new PaqueteImportado(null, List.of(leerCurso(archivos, raizOVacia(archivos.keySet()), "", errores)))
+                : leerRuta(archivos, raizRuta, errores);
         errores.lanzarSiHay();
-        return new CursoImportado(slug, titulo, version, curso.cuerpoComoTexto(), previos, lecciones);
+        return paquete;
     }
 
     public List<ElementoRepaso> repaso(String markdown) {
@@ -100,13 +94,64 @@ public class FormatoCurso {
         return salida.toByteArray();
     }
 
-    private List<LeccionImportada> leerLecciones(Map<String, String> archivos, String raiz, ErroresFormato errores) {
+    private PaqueteImportado leerRuta(Map<String, String> archivos, String raiz, ErroresFormato errores) {
+        Documento documento = Documento.leer(ARCHIVO_RUTA, archivos.get(raiz + ARCHIVO_RUTA), errores);
+        String slug = identificador(documento, ARCHIVO_RUTA, errores);
+        String nombre = obligatorio(documento, "nombre", 120, ARCHIVO_RUTA, errores);
+        String descripcion = documento.cuerpoComoTexto();
+        if (descripcion.length() > 500) {
+            errores.agregar(ARCHIVO_RUTA, "La descripción de la ruta no puede pasar de 500 caracteres");
+        }
+        List<String> cursosRuta = documento.lista("cursos");
+        cursosRuta.stream().filter(curso -> !IDENTIFICADOR.matcher(curso).matches())
+                .forEach(curso -> errores.agregar(ARCHIVO_RUTA, "Curso con identificador inválido: " + curso));
+        List<String> carpetas = archivos.keySet().stream()
+                .filter(archivo -> archivo.startsWith(raiz) && archivo.endsWith("/" + ARCHIVO_CURSO))
+                .map(archivo -> archivo.substring(raiz.length(), archivo.length() - ARCHIVO_CURSO.length()))
+                .filter(carpeta -> carpeta.indexOf('/') == carpeta.length() - 1)
+                .toList();
+        if (carpetas.isEmpty()) {
+            errores.agregar(ARCHIVO_RUTA, "La ruta no trae cursos: cada curso va en su carpeta con su curso.md");
+        }
+        List<CursoImportado> cursos = new ArrayList<>();
+        Set<String> slugs = new HashSet<>();
+        for (String carpeta : carpetas) {
+            CursoImportado curso = leerCurso(archivos, raiz + carpeta, carpeta, errores);
+            if (curso.slug() != null && !slugs.add(curso.slug())) {
+                errores.agregar(carpeta + ARCHIVO_CURSO, "El id «" + curso.slug() + "» ya lo usa otro curso del paquete");
+            }
+            cursos.add(curso);
+        }
+        return new PaqueteImportado(new RutaImportada(slug, nombre, descripcion.isEmpty() ? null : descripcion,
+                cursosRuta), cursos);
+    }
+
+    private CursoImportado leerCurso(Map<String, String> archivos, String raiz, String prefijo, ErroresFormato errores) {
+        String archivoCurso = prefijo + ARCHIVO_CURSO;
+        String textoCurso = archivos.get(raiz + ARCHIVO_CURSO);
+        if (textoCurso == null) {
+            errores.agregar(ARCHIVO_CURSO, "No se encontró curso.md ni ruta.md en la raíz del paquete");
+            errores.lanzarSiHay();
+        }
+        Documento curso = Documento.leer(archivoCurso, textoCurso, errores);
+        String slug = identificador(curso, archivoCurso, errores);
+        String titulo = obligatorio(curso, "titulo", 200, archivoCurso, errores);
+        String version = obligatorio(curso, "version", 30, archivoCurso, errores);
+        List<String> previos = curso.lista("previos");
+        previos.stream().filter(previo -> !IDENTIFICADOR.matcher(previo).matches())
+                .forEach(previo -> errores.agregar(archivoCurso, "Previo con identificador inválido: " + previo));
+        List<LeccionImportada> lecciones = leerLecciones(archivos, raiz, prefijo, errores);
+        return new CursoImportado(slug, titulo, version, curso.cuerpoComoTexto(), previos, lecciones);
+    }
+
+    private List<LeccionImportada> leerLecciones(Map<String, String> archivos, String raiz, String prefijo,
+            ErroresFormato errores) {
         List<LeccionImportada> lecciones = new ArrayList<>();
         Set<String> identificadores = new HashSet<>();
         archivos.entrySet().stream()
                 .filter(archivo -> archivo.getKey().startsWith(raiz + CARPETA_LECCIONES) && archivo.getKey().endsWith(".md"))
                 .forEach(archivo -> {
-                    String nombre = archivo.getKey().substring(raiz.length());
+                    String nombre = prefijo + archivo.getKey().substring(raiz.length());
                     Documento documento = Documento.leer(nombre, archivo.getValue(), errores);
                     String slug = identificador(documento, nombre, errores);
                     if (slug != null && !identificadores.add(slug)) {
@@ -115,7 +160,7 @@ public class FormatoCurso {
                     lecciones.add(leccion(nombre, documento, slug, errores));
                 });
         if (lecciones.isEmpty()) {
-            errores.agregar(CARPETA_LECCIONES, "El curso debe tener al menos una lección en la carpeta lecciones/");
+            errores.agregar(prefijo + CARPETA_LECCIONES, "El curso debe tener al menos una lección en la carpeta lecciones/");
         }
         return lecciones;
     }
@@ -178,14 +223,17 @@ public class FormatoCurso {
                 indice++;
                 continue;
             }
-            TipoRepaso tipo = tipo(linea.substring(BLOQUE.length()).strip(), archivo, numeroLinea, errores);
+            String[] encabezado = linea.substring(BLOQUE.length()).strip().split("\\s+");
+            TipoRepaso tipo = tipo(encabezado[0], archivo, numeroLinea, errores);
+            Atributos atributos = atributos(tipo, encabezado, archivo, numeroLinea, errores);
             int fin = cierre(lineas, indice + 1);
             if (fin < 0) {
                 errores.agregar(archivo, numeroLinea, "El bloque no se cierra con :::");
                 break;
             }
             if (tipo != null) {
-                ElementoRepaso elemento = elemento(tipo, lineas.subList(indice + 1, fin), archivo, numeroLinea, errores);
+                ElementoRepaso elemento = elemento(tipo, atributos, lineas.subList(indice + 1, fin), archivo, numeroLinea,
+                        errores);
                 if (elemento != null) {
                     elementos.add(elemento);
                 }
@@ -217,13 +265,48 @@ public class FormatoCurso {
         }
     }
 
-    private static ElementoRepaso elemento(TipoRepaso tipo, List<String> lineas, String archivo, int linea,
+    private static Atributos atributos(TipoRepaso tipo, String[] encabezado, String archivo, int linea,
             ErroresFormato errores) {
+        NivelEjercicio nivel = null;
+        CategoriaEjercicio categoria = CategoriaEjercicio.ENTREVISTA;
+        boolean admite = tipo == TipoRepaso.EJERCICIO || tipo == TipoRepaso.AUTOEVALUABLE;
+        for (int indice = 1; indice < encabezado.length; indice++) {
+            var atributo = ATRIBUTO.matcher(encabezado[indice]);
+            if (!admite || !atributo.matches()) {
+                errores.agregar(archivo, linea, "Atributo no válido «" + encabezado[indice]
+                        + "»: solo :::ejercicio y :::autoevaluable aceptan nivel= y categoria=");
+                continue;
+            }
+            String valor = atributo.group(2).toUpperCase();
+            switch (atributo.group(1)) {
+                case "nivel" -> nivel = valor(NivelEjercicio.class, valor, "nivel", "basico, intermedio o entrevista",
+                        archivo, linea, errores);
+                case "categoria" -> categoria = valor(CategoriaEjercicio.class, valor, "categoria",
+                        "estructuras o entrevista", archivo, linea, errores);
+                default -> errores.agregar(archivo, linea, "Atributo desconocido «" + atributo.group(1)
+                        + "»: usa nivel= o categoria=");
+            }
+        }
+        return admite ? new Atributos(nivel, categoria) : new Atributos(null, null);
+    }
+
+    private static <E extends Enum<E>> E valor(Class<E> tipo, String valor, String nombre, String validos,
+            String archivo, int linea, ErroresFormato errores) {
+        try {
+            return Enum.valueOf(tipo, valor);
+        } catch (IllegalArgumentException excepcion) {
+            errores.agregar(archivo, linea, "«" + nombre + "» debe ser " + validos);
+            return null;
+        }
+    }
+
+    private static ElementoRepaso elemento(TipoRepaso tipo, Atributos atributos, List<String> lineas, String archivo,
+            int linea, ErroresFormato errores) {
         return switch (tipo) {
             case PREGUNTA -> pregunta(lineas, archivo, linea, errores);
             case TARJETA, CASO -> dosCaras(tipo, lineas, archivo, linea, errores);
-            case EJERCICIO -> ejercicio(lineas, archivo, linea, errores);
-            case AUTOEVALUABLE -> autoevaluable(lineas, archivo, linea, errores);
+            case EJERCICIO -> ejercicio(atributos, lineas, archivo, linea, errores);
+            case AUTOEVALUABLE -> autoevaluable(atributos, lineas, archivo, linea, errores);
         };
     }
 
@@ -254,8 +337,8 @@ public class FormatoCurso {
             errores.agregar(archivo, linea, "La pregunta necesita al menos 2 opciones «- [ ]» y exactamente una correcta «- [x]»");
             return null;
         }
-        return new ElementoRepaso(TipoRepaso.PREGUNTA, pregunta, List.copyOf(opciones),
-                String.join(" ", explicacion).strip(), null, null);
+        return ElementoRepaso.simple(TipoRepaso.PREGUNTA, pregunta, List.copyOf(opciones),
+                String.join(" ", explicacion).strip(), null);
     }
 
     private static ElementoRepaso dosCaras(TipoRepaso tipo, List<String> lineas, String archivo, int linea,
@@ -273,19 +356,22 @@ public class FormatoCurso {
             errores.agregar(archivo, linea, nombre + " debe tener texto antes y después de ---");
             return null;
         }
-        return new ElementoRepaso(tipo, frente, List.of(), null, reverso, null);
+        return ElementoRepaso.simple(tipo, frente, List.of(), null, reverso);
     }
 
-    private static ElementoRepaso ejercicio(List<String> lineas, String archivo, int linea, ErroresFormato errores) {
+    private static ElementoRepaso ejercicio(Atributos atributos, List<String> lineas, String archivo, int linea,
+            ErroresFormato errores) {
         String enunciado = String.join("\n", lineas).strip();
         if (enunciado.isEmpty()) {
             errores.agregar(archivo, linea, "El ejercicio no tiene enunciado");
             return null;
         }
-        return new ElementoRepaso(TipoRepaso.EJERCICIO, enunciado, List.of(), null, null, null);
+        return new ElementoRepaso(TipoRepaso.EJERCICIO, enunciado, List.of(), null, null, null, atributos.nivel(),
+                atributos.categoria());
     }
 
-    private static ElementoRepaso autoevaluable(List<String> lineas, String archivo, int linea, ErroresFormato errores) {
+    private static ElementoRepaso autoevaluable(Atributos atributos, List<String> lineas, String archivo, int linea,
+            ErroresFormato errores) {
         List<String> texto = new ArrayList<>();
         List<String> codigo = new ArrayList<>();
         boolean enCodigo = false;
@@ -310,7 +396,7 @@ public class FormatoCurso {
             return null;
         }
         return new ElementoRepaso(TipoRepaso.AUTOEVALUABLE, String.join("\n", texto).strip(), List.of(), null, null,
-                String.join("\n", codigo).stripTrailing());
+                String.join("\n", codigo).stripTrailing(), atributos.nivel(), atributos.categoria());
     }
 
     private static String identificador(Documento documento, String archivo, ErroresFormato errores) {
@@ -385,15 +471,23 @@ public class FormatoCurso {
         }
     }
 
-    private static String raizComun(Set<String> nombres) {
-        if (nombres.contains(ARCHIVO_CURSO)) {
+    private static String raiz(Set<String> nombres, String archivo) {
+        if (nombres.contains(archivo)) {
             return "";
         }
         return nombres.stream()
-                .filter(nombre -> nombre.endsWith("/" + ARCHIVO_CURSO) && nombre.indexOf('/') == nombre.length() - ARCHIVO_CURSO.length() - 1)
-                .map(nombre -> nombre.substring(0, nombre.length() - ARCHIVO_CURSO.length()))
+                .filter(nombre -> nombre.endsWith("/" + archivo) && nombre.indexOf('/') == nombre.length() - archivo.length() - 1)
+                .map(nombre -> nombre.substring(0, nombre.length() - archivo.length()))
                 .findFirst()
-                .orElse("");
+                .orElse(null);
+    }
+
+    private static String raizOVacia(Set<String> nombres) {
+        String raiz = raiz(nombres, ARCHIVO_CURSO);
+        return raiz == null ? "" : raiz;
+    }
+
+    private record Atributos(NivelEjercicio nivel, CategoriaEjercicio categoria) {
     }
 
     private static String encabezado(Map<String, String> metadatos, List<String> orden) {
