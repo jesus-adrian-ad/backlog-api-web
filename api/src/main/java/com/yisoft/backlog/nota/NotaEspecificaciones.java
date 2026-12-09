@@ -28,6 +28,9 @@ final class NotaEspecificaciones {
             if (filtro.proyectoId() != null) {
                 condiciones.add(cb.equal(root.get("proyecto").get("id"), filtro.proyectoId()));
             }
+            if (filtro.leccionId() != null) {
+                condiciones.add(cb.equal(root.get("leccion").get("id"), filtro.leccionId()));
+            }
             if (filtro.itemId() != null) {
                 condiciones.add(cb.equal(root.get("item").get("id"), filtro.itemId()));
             }

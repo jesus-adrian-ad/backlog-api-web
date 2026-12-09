@@ -1,7 +1,8 @@
 /**
  * Módulo de notas: árbol de carpetas anidadas (crear, renombrar, mover, exportar y eliminar), lista con
  * búsqueda en título y contenido, notas fijadas, editor Markdown con pestañas Editar | Vista previa,
- * guardado automático, vínculo con un proyecto o ítem del backlog e importación/exportación de archivos .md.
+ * guardado automático, vínculo con un proyecto, ítem del backlog o lección de un curso e importación/exportación
+ * de archivos .md.
  * En celular se muestra una sola columna a la vez: carpetas, lista o nota.
  */
 import { api, consulta, descargar } from './api.js';
@@ -9,6 +10,12 @@ import { abrirFormulario, confirmar } from './dialogos.js';
 import { TRAZOS, avisar, h, icono, mensajeError, parametrosUrl, reemplazar } from './dom.js';
 import { montarModulo } from './layout.js';
 import { renderizar } from './markdown.js';
+
+const VINCULOS = {
+  PROYECTO: { texto: 'Proyecto', destino: (id) => `items.html?proyectoId=${id}` },
+  ITEM: { texto: 'Ítem', destino: (id) => `item.html?id=${id}` },
+  LECCION: { texto: 'Lección', destino: (id) => `leccion.html?id=${id}` }
+};
 
 const ESPERA_GUARDADO = 800;
 const ESPERA_BUSQUEDA = 300;
@@ -452,7 +459,7 @@ function pintarLista() {
         h('span', { class: 'nota-fila__etiquetas' },
           nota.carpetaId && !(estado.ambito.tipo === 'carpeta' && estado.ambito.carpetaId === nota.carpetaId && !estado.q)
             && h('span', { class: 'chip-mini' }, carpetaPorId(nota.carpetaId)?.nombre ?? ''),
-          nota.vinculo && h('span', { class: 'chip-mini chip-mini--vinculo' }, nota.vinculo.tipo === 'ITEM' ? 'Ítem' : 'Proyecto')))))));
+          nota.vinculo && h('span', { class: 'chip-mini chip-mini--vinculo' }, VINCULOS[nota.vinculo.tipo].texto)))))));
 }
 
 function cuerpoNota(nota) {
@@ -461,7 +468,8 @@ function cuerpoNota(nota) {
     contenido: nota.contenido,
     carpetaId: nota.carpetaId,
     proyectoId: nota.vinculo?.tipo === 'PROYECTO' ? nota.vinculo.id : null,
-    itemId: nota.vinculo?.tipo === 'ITEM' ? nota.vinculo.id : null
+    itemId: nota.vinculo?.tipo === 'ITEM' ? nota.vinculo.id : null,
+    leccionId: nota.vinculo?.tipo === 'LECCION' ? nota.vinculo.id : null
   };
 }
 
@@ -583,7 +591,7 @@ async function cambiarVinculo() {
   }
   const actual = estado.nota.vinculo ? `${estado.nota.vinculo.tipo}:${estado.nota.vinculo.id}` : '';
   if (actual && !opciones.some((opcion) => opcion.valor === actual)) {
-    opciones.splice(1, 0, { valor: actual, texto: `${estado.nota.vinculo.tipo === 'ITEM' ? 'Ítem' : 'Proyecto'} · ${estado.nota.vinculo.titulo}` });
+    opciones.splice(1, 0, { valor: actual, texto: `${VINCULOS[estado.nota.vinculo.tipo].texto} · ${estado.nota.vinculo.titulo}` });
   }
   const datos = await abrirFormulario({
     titulo: 'Vincular nota',
@@ -644,10 +652,10 @@ async function eliminarNota() {
 }
 
 function enlaceVinculo(vinculo) {
-  const destino = vinculo.tipo === 'ITEM' ? `item.html?id=${vinculo.id}` : `items.html?proyectoId=${vinculo.id}`;
+  const destino = VINCULOS[vinculo.tipo].destino(vinculo.id);
   return h('a', { class: 'chip-vinculo', href: destino },
     icono(TRAZOS.vinculo, 14),
-    h('span', {}, `${vinculo.tipo === 'ITEM' ? 'Ítem' : 'Proyecto'} · ${vinculo.titulo}`),
+    h('span', {}, `${VINCULOS[vinculo.tipo].texto} · ${vinculo.titulo}`),
     h('span', { class: 'chip-vinculo__contexto' }, vinculo.contexto));
 }
 

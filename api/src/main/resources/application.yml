@@ -7,7 +7,7 @@ spring:
     password: ${DB_PASSWORD}
   servlet:
     multipart:
-      max-file-size: 1MB
+      max-file-size: 5MB
       max-request-size: 20MB
   web:
     locale: es_MX

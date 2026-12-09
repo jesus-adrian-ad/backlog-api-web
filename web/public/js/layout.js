@@ -1,5 +1,5 @@
 /**
- * Estructura común de las pantallas internas: valida la sesión, arma el riel de módulos (Backlog, Notas)
+ * Estructura común de las pantallas internas: valida la sesión, arma el riel de módulos (Backlog, Notas, Cursos)
  * y, para el backlog, la barra lateral con la navegación, los espacios activos con sus proyectos
  * y las altas rápidas de espacios y proyectos.
  */
@@ -19,6 +19,12 @@ const MODULOS = [
     texto: 'Notas',
     destino: 'notas.html',
     trazos: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M9 13h6', 'M9 17h4']
+  },
+  {
+    clave: 'cursos',
+    texto: 'Cursos',
+    destino: 'cursos.html',
+    trazos: ['M2 8l10-5 10 5-10 5z', 'M6 10v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5']
   }
 ];
 

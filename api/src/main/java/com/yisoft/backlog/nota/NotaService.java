@@ -2,7 +2,10 @@ package com.yisoft.backlog.nota;
 
 import com.yisoft.backlog.common.error.RecursoNoEncontradoException;
 import com.yisoft.backlog.common.error.RegistroInvalidoException;
+import com.yisoft.backlog.common.web.ArchivoDescarga;
 import com.yisoft.backlog.common.web.PaginaResponse;
+import com.yisoft.backlog.curso.Leccion;
+import com.yisoft.backlog.curso.LeccionService;
 import com.yisoft.backlog.item.Item;
 import com.yisoft.backlog.item.ItemService;
 import com.yisoft.backlog.proyecto.Proyecto;
@@ -12,7 +15,9 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Casos de uso de notas: búsqueda por carpeta (con subcarpetas), texto, fijadas o vínculo; alta y guardado
- * completo; fijar; eliminar; exportar a .md o .zip e importar archivos .md.
+ * completo con vínculo a proyecto, ítem o lección; fijar; eliminar; exportar a .md o .zip e importar archivos .md.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,6 +43,7 @@ public class NotaService {
     private final CarpetaService carpetaService;
     private final ProyectoService proyectoService;
     private final ItemService itemService;
+    private final LeccionService leccionService;
     private final NotaMapper notaMapper;
     private final ExportadorNotas exportador;
 
@@ -122,12 +128,13 @@ public class NotaService {
     }
 
     private void vincular(Nota nota, NotaRequest solicitud) {
-        if (solicitud.proyectoId() != null && solicitud.itemId() != null) {
-            throw new RegistroInvalidoException("Una nota se vincula a un proyecto o a un ítem, no a ambos");
+        if (Stream.of(solicitud.proyectoId(), solicitud.itemId(), solicitud.leccionId()).filter(Objects::nonNull).count() > 1) {
+            throw new RegistroInvalidoException("Una nota se vincula a un solo destino: proyecto, ítem o lección");
         }
         Proyecto proyecto = solicitud.proyectoId() == null ? null : proyectoService.obtener(solicitud.proyectoId());
         Item item = solicitud.itemId() == null ? null : itemService.obtener(solicitud.itemId());
-        nota.vincular(proyecto, item);
+        Leccion leccion = solicitud.leccionId() == null ? null : leccionService.obtener(solicitud.leccionId());
+        nota.vincular(proyecto, item, leccion);
     }
 
     private Carpeta carpeta(Long carpetaId) {

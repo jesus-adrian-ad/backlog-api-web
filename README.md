@@ -1,10 +1,11 @@
 # YiSoft Core
 
-Mi núcleo personal de herramientas, con la identidad visual de YiSoft Development. Hoy tiene dos módulos,
+Mi núcleo personal de herramientas, con la identidad visual de YiSoft Development. Hoy tiene tres módulos,
 a los que se entra desde el riel de la izquierda (en celular, la barra inferior):
 
 - **Backlog:** los proyectos de trabajo, freelance y los espacios que agregue.
 - **Notas:** notas en Markdown organizadas en carpetas.
+- **Cursos:** cursos de contenido propio, importados como paquetes .zip, agrupados en rutas de aprendizaje.
 
 | Servicio | Tecnología | URL local |
 |---|---|---|
@@ -44,7 +45,13 @@ Documentación de la API: http://localhost:8080/swagger-ui.html
   tablero kanban (Hecho muestra los últimos 7 días). Las tres funcionan para todo, un espacio o un proyecto.
 - **Notas:** carpetas anidadas sin límite (crear, renombrar, mover, exportar, eliminar), editor Markdown con
   pestañas Editar | Vista previa, guardado automático, búsqueda en título y contenido, notas fijadas, vínculo
-  opcional con un proyecto o ítem (aparece en el detalle del ítem), exportar .md o .zip e importar archivos .md.
+  opcional con un proyecto, ítem o lección (aparece en su detalle), exportar .md o .zip e importar archivos .md.
+- **Cursos:** se importan como .zip con el [formato de cursos](docs/formato-curso.md); reimportar conserva el
+  avance. Cada lección tiene contenido Markdown, repaso (preguntas, tarjetas, casos, ejercicios y
+  autoevaluables para copiar a un compilador, sin solución), apuntes en Notas y se marca como completada.
+  Los cursos declaran previos (sugeridos, nunca bloquean) y se agrupan en **rutas** que se dibujan como mapa
+  de nodos por niveles (lista por niveles en celular). Cursos y rutas pueden tener fecha meta: se muestra el
+  ritmo necesario en lecciones por semana. Un curso se exporta de vuelta a .zip.
 
 ## API (`/api/v1`)
 
@@ -61,7 +68,10 @@ Documentación de la API: http://localhost:8080/swagger-ui.html
 | Etiquetas | `GET/POST /etiquetas` · `DELETE /etiquetas/{id}` |
 | Dashboard | `GET /dashboard` (incluye avance por espacio y por proyecto) |
 | Carpetas | `GET/POST /carpetas` · `PUT/DELETE /carpetas/{id}` (eliminar borra subcarpetas y notas) |
-| Notas | `GET /notas?carpetaId&incluirSubcarpetas&fijadas&q&proyectoId&itemId&pagina&tamano` · `POST /notas` · `GET/PUT/DELETE /notas/{id}` · `PATCH /notas/{id}/fijada` |
+| Notas | `GET /notas?carpetaId&incluirSubcarpetas&fijadas&q&proyectoId&itemId&leccionId&pagina&tamano` · `POST /notas` · `GET/PUT/DELETE /notas/{id}` · `PATCH /notas/{id}/fijada` |
+| Cursos | `POST /cursos/importar` (multipart `archivo`, .zip hasta 5 MB) · `GET /cursos` · `GET/DELETE /cursos/{id}` · `PUT /cursos/{id}/meta` · `PUT /cursos/{id}/previos` · `GET /cursos/{id}/exportar` (.zip) |
+| Lecciones | `GET /lecciones/{id}` · `PUT /lecciones/{id}/completada` con `{ completada }` |
+| Rutas | `GET/POST /rutas` · `GET/PUT/DELETE /rutas/{id}` · `POST /rutas/{id}/cursos` · `DELETE /rutas/{id}/cursos/{cursoId}` |
 | Archivos | `GET /notas/{id}/exportar` (.md) · `GET /notas/exportar?carpetaId` (.zip) · `POST /notas/importar?carpetaId` (multipart `archivos`, hasta 20 .md de 1 MB) |
 
 Los errores responden con `ProblemDetail` (RFC 9457) y mensajes en español.
@@ -90,6 +100,10 @@ mvn verify
   búsqueda, archivado, fecha de término, % de avance y dashboard.
 - `NotaIT`: carpetas sin ciclos ni nombres repetidos, búsqueda con subcarpetas y fijadas, vínculo con ítems,
   exportación a .zip, importación de .md y eliminación en cascada.
+- `FormatoCursoTest`: lectura del paquete, los cinco tipos de repaso, errores con archivo y línea, y
+  exportación de ida y vuelta.
+- `CursoIT`: importación y reimportación conservando avance, lecciones, formato inválido, estados de las
+  rutas y ciclos de previos, exportar y reimportar, ritmo de metas y notas vinculadas a lecciones.
 
 ## Estructura
 
@@ -97,8 +111,10 @@ mvn verify
 api/src/main/java/com/yisoft/backlog/
   auth/ usuario/ espacio/ proyecto/ item/ etiqueta/ comentario/ dashboard/   paquetes por feature
   nota/                                                                     carpetas y notas
+  curso/                                                                    cursos, lecciones y rutas
   config/ common/                                                           seguridad, errores, utilidades
-api/src/main/resources/db/migration/                                        V1 a V6 (Flyway)
+api/src/main/resources/db/migration/                                        V1 a V7 (Flyway)
 web/public/                                                                 páginas, css/ y js/
+docs/                                                                       formato de cursos y curso de ejemplo
 docker-compose.yml  .env.example
 ```

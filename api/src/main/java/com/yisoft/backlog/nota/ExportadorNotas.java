@@ -1,5 +1,6 @@
 package com.yisoft.backlog.nota;
 
+import com.yisoft.backlog.common.web.ArchivoDescarga;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;

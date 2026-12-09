@@ -9,5 +9,6 @@ public record NotaFiltro(
         boolean soloFijadas,
         String texto,
         Long proyectoId,
-        Long itemId) {
+        Long itemId,
+        Long leccionId) {
 }

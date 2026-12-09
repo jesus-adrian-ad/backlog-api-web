@@ -29,6 +29,9 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
     public ProblemDetail manejarNegocio(ExcepcionNegocio excepcion) {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(excepcion.estado(), excepcion.getMessage());
         problema.setTitle(excepcion.titulo());
+        if (!excepcion.errores().isEmpty()) {
+            problema.setProperty("errores", excepcion.errores());
+        }
         return problema;
     }
 
@@ -45,7 +48,7 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException excepcion,
             HttpHeaders headers, HttpStatusCode estado, WebRequest solicitud) {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,
-                "Cada archivo puede pesar hasta 1 MB y la carga completa hasta 20 MB");
+                "Cada archivo puede pesar hasta 5 MB y la carga completa hasta 20 MB");
         problema.setTitle("Archivo demasiado grande");
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).headers(headers).body(problema);
     }

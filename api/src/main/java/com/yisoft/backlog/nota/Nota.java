@@ -1,5 +1,6 @@
 package com.yisoft.backlog.nota;
 
+import com.yisoft.backlog.curso.Leccion;
 import com.yisoft.backlog.item.Item;
 import com.yisoft.backlog.proyecto.Proyecto;
 import jakarta.persistence.Column;
@@ -19,8 +20,8 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 /**
- * Nota en Markdown. Vive en una carpeta (o en la raíz si no tiene) y puede vincularse a un proyecto
- * o a un ítem, nunca a ambos.
+ * Nota en Markdown. Vive en una carpeta (o en la raíz si no tiene) y puede vincularse a un solo destino:
+ * un proyecto, un ítem o una lección de un curso.
  */
 @Entity
 @Table(name = "nota")
@@ -53,6 +54,10 @@ public class Nota {
     @JoinColumn(name = "item_id")
     private Item item;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "leccion_id")
+    private Leccion leccion;
+
     @CreationTimestamp
     @Column(name = "creado_en", nullable = false, updatable = false)
     private Instant creadoEn;
@@ -73,9 +78,10 @@ public class Nota {
         this.contenido = contenido;
     }
 
-    void vincular(Proyecto proyecto, Item item) {
+    void vincular(Proyecto proyecto, Item item, Leccion leccion) {
         this.proyecto = proyecto;
         this.item = item;
+        this.leccion = leccion;
     }
 
     void fijar(boolean fijada) {

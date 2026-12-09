@@ -1,5 +1,6 @@
 package com.yisoft.backlog.nota;
 
+import com.yisoft.backlog.curso.Leccion;
 import com.yisoft.backlog.item.Item;
 import com.yisoft.backlog.proyecto.Proyecto;
 import java.util.List;
@@ -8,7 +9,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 
 /**
- * Conversión de {@link Nota} a sus representaciones, incluido el vínculo con el backlog.
+ * Conversión de {@link Nota} a sus representaciones, incluido su vínculo (proyecto, ítem o lección).
  */
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING)
 public interface NotaMapper {
@@ -23,6 +24,11 @@ public interface NotaMapper {
     NotaResponse aResponse(Nota nota);
 
     default VinculoResponse vinculo(Nota nota) {
+        Leccion leccion = nota.getLeccion();
+        if (leccion != null) {
+            return new VinculoResponse(TipoVinculo.LECCION, leccion.getId(), leccion.getTitulo(),
+                    leccion.getCurso().getTitulo());
+        }
         Item item = nota.getItem();
         if (item != null) {
             Proyecto proyecto = item.getProyecto();

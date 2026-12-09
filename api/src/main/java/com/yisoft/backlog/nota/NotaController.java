@@ -4,11 +4,8 @@ import com.yisoft.backlog.common.web.PaginaResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,9 +41,11 @@ public class NotaController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Long proyectoId,
             @RequestParam(required = false) Long itemId,
+            @RequestParam(required = false) Long leccionId,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "100") @Min(1) @Max(500) int tamano) {
-        NotaFiltro filtro = new NotaFiltro(carpetaId, incluirSubcarpetas, fijadas, q, proyectoId, itemId);
+        NotaFiltro filtro = new NotaFiltro(carpetaId, incluirSubcarpetas, fijadas, q, proyectoId, itemId,
+                leccionId);
         return notaService.buscar(filtro, pagina, tamano);
     }
 
@@ -79,12 +78,12 @@ public class NotaController {
 
     @GetMapping("/{id}/exportar")
     public ResponseEntity<byte[]> exportar(@PathVariable Long id) {
-        return descarga(notaService.exportar(id));
+        return notaService.exportar(id).comoRespuesta();
     }
 
     @GetMapping("/exportar")
     public ResponseEntity<byte[]> exportarZip(@RequestParam(required = false) Long carpetaId) {
-        return descarga(notaService.exportarZip(carpetaId));
+        return notaService.exportarZip(carpetaId).comoRespuesta();
     }
 
     @PostMapping(path = "/importar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -92,13 +91,5 @@ public class NotaController {
     public List<NotaResumenResponse> importar(@RequestParam(required = false) Long carpetaId,
             @RequestPart("archivos") List<MultipartFile> archivos) {
         return notaService.importar(carpetaId, archivos.stream().map(ArchivoMarkdown::de).toList());
-    }
-
-    private static ResponseEntity<byte[]> descarga(ArchivoDescarga archivo) {
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(archivo.nombre(), StandardCharsets.UTF_8).build().toString())
-                .contentType(MediaType.parseMediaType(archivo.tipoContenido()))
-                .body(archivo.contenido());
     }
 }
