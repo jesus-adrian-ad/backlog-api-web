@@ -1,7 +1,8 @@
 /**
- * Renderizador de Markdown a nodos del DOM, sin innerHTML: encabezados, párrafos, listas (con tareas),
- * citas, bloques de código, separadores, tablas simples y formato en línea (negritas, cursivas, tachado,
- * código y enlaces http, https o mailto). Los encabezados bajan un nivel porque el título de la nota es el h1.
+ * Renderizador de Markdown a nodos del DOM, sin innerHTML: encabezados, párrafos, listas (con tareas y líneas
+ * de continuación con sangría), citas, bloques de código, separadores, tablas simples y formato en línea
+ * (negritas, cursivas, tachado, código y enlaces http, https o mailto). Los encabezados bajan un nivel porque
+ * el título de la nota es el h1.
  */
 import { h } from './dom.js';
 
@@ -9,6 +10,7 @@ const ESQUEMAS_PERMITIDOS = ['http:', 'https:', 'mailto:'];
 const EN_LINEA = /(`[^`]+`)|(\*\*[^*]+\*\*|__[^_]+__)|(~~[^~]+~~)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(!?\[[^\]]*\]\([^)\s]+\))/;
 const LISTA = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const TAREA = /^\[([ xX])\]\s+(.*)$/;
+const CONTINUACION = /^\s{2,}\S/;
 const SEPARADOR_TABLA = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
 function enlaceSeguro(destino) {
@@ -20,7 +22,7 @@ function enlaceSeguro(destino) {
   }
 }
 
-function enLinea(texto) {
+export function enLinea(texto) {
   const nodos = [];
   let resto = texto;
   while (resto.length > 0) {
@@ -136,8 +138,13 @@ export function renderizar(markdown) {
         if (!actual || /^\d/.test(actual[2]) !== ordenada) {
           break;
         }
-        elementos.push(elementoLista(actual[3]));
+        const texto = [actual[3]];
         indice += 1;
+        while (indice < lineas.length && CONTINUACION.test(lineas[indice]) && !LISTA.exec(lineas[indice])) {
+          texto.push(lineas[indice].trim());
+          indice += 1;
+        }
+        elementos.push(elementoLista(texto.join(' ')));
       }
       bloques.push(h(ordenada ? 'ol' : 'ul', { class: 'md-lista' }, elementos));
       continue;

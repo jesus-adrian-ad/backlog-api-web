@@ -807,7 +807,6 @@ fieldset.campo legend { padding: 0; margin-bottom: 6px; }
 .repaso__tarjeta { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--yi-borde); border-radius: 10px; background: #FFFFFF; }
 .repaso__tarjeta fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .repaso__enunciado { font-size: 0.9375rem; color: var(--yi-carbon); padding: 0 0 4px; }
-legend.repaso__enunciado { font-weight: 600; }
 .repaso__tarjeta > .chip-mini { align-self: flex-start; }
 .repaso__numero { font-weight: 700; }
 .opcion-repaso { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--yi-borde); border-radius: 8px; font-size: 0.875rem; cursor: pointer; }
@@ -847,3 +846,5 @@ legend.repaso__enunciado { font-weight: 600; }
 .chip-nivel--entrevista { background: var(--yi-naranja-claro); color: var(--yi-naranja-texto); }
 .repaso .pestana { flex: none; white-space: nowrap; }
 .repaso__tarjeta > .seccion-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.repaso__enunciado--pregunta { font-weight: 600; }
+.repaso__enunciado--pregunta .md-codigo { font-weight: 400; }

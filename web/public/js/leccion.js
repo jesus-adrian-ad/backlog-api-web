@@ -8,7 +8,7 @@
 import { api } from './api.js';
 import { montarCursos } from './cursos-comun.js';
 import { TRAZOS, avisar, barraAvance, h, icono, mensajeError, numeroParametro, reemplazar } from './dom.js';
-import { renderizar } from './markdown.js';
+import { enLinea, renderizar } from './markdown.js';
 
 const EJERCICIOS = ['EJERCICIO', 'AUTOEVALUABLE'];
 
@@ -41,11 +41,13 @@ function pregunta(elemento, indice) {
   const resultado = h('div', { class: 'repaso__resultado', 'aria-live': 'polite' });
   const opciones = elemento.opciones.map((opcion, posicion) => {
     const radio = h('input', { type: 'radio', name: nombre, value: String(posicion) });
-    return h('label', { class: 'opcion-repaso' }, radio, h('span', {}, opcion.texto));
+    return h('label', { class: 'opcion-repaso' }, radio, h('span', {}, enLinea(opcion.texto)));
   });
   const formulario = h('form', { class: 'repaso__tarjeta' },
     h('fieldset', {},
-      h('legend', { class: 'repaso__enunciado' }, `${indice + 1}. ${elemento.enunciado}`),
+      h('legend', { class: 'solo-lectores' }, `Pregunta ${indice + 1}`),
+      h('span', { class: 'texto-tenue repaso__numero' }, `Pregunta ${indice + 1}`),
+      h('div', { class: 'md repaso__enunciado repaso__enunciado--pregunta' }, renderizar(elemento.enunciado)),
       opciones),
     h('div', { class: 'acciones-fila acciones-fila--izquierda' },
       h('button', { type: 'submit', class: 'boton boton--secundario boton--chico' }, 'Revisar')),
