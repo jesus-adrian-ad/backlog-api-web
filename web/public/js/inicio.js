@@ -1,8 +1,9 @@
 /**
- * Pantalla de inicio: totales, espacios con su distribución por estado, ítems próximos o vencidos y bloqueados.
+ * Pantalla de inicio: totales, espacios con su distribución por estado y avance promedio, avance por proyecto,
+ * ítems próximos o vencidos y bloqueados.
  */
 import { api } from './api.js';
-import { ESTADOS, TEXTO, fechaCompromiso, h, pildoraPrioridad, punto, reemplazar } from './dom.js';
+import { ESTADOS, TEXTO, barraAvance, fechaCompromiso, h, pildoraPrioridad, punto, reemplazar } from './dom.js';
 import { montarApp } from './layout.js';
 
 const COLORES_KPI = { abiertos: '#B7C3CA', enProgreso: '#1B4965', bloqueados: '#E08A2E', vencidos: '#9B2323' };
@@ -28,7 +29,27 @@ function tarjetaEspacio(espacio) {
         style: { flex: `${espacio[CAMPOS_ESTADO[estado]]} 0 0` }
       }))),
     h('span', { class: 'texto-tenue' },
-      `${abiertos} abiertos · ${espacio.bloqueados} bloqueados · ${espacio.hechos} hechos`));
+      `${abiertos} abiertos · ${espacio.bloqueados} bloqueados · ${espacio.hechos} hechos`),
+    total > 0 && h('span', { class: 'tarjeta-espacio__avance' }, `Avance promedio ${espacio.avance}%`));
+}
+
+function avancePorProyecto(proyectos) {
+  return h('section', { class: 'panel administracion', 'aria-labelledby': 'avance-titulo' },
+    h('div', { class: 'seccion-titulo' },
+      h('h2', { id: 'avance-titulo' }, 'Avance por proyecto'),
+      h('span', { class: 'texto-tenue' }, 'Promedio del % de sus ítems; los hechos cuentan 100%')),
+    proyectos.length === 0
+      ? h('p', { class: 'vacio' }, 'Aún no hay proyectos con ítems.')
+      : h('div', { class: 'avance-proyectos' },
+        proyectos.map((proyecto) => h('a', { class: 'avance-proyecto', href: `items.html?proyectoId=${proyecto.id}` },
+          h('span', { class: 'avance-proyecto__nombre' },
+            punto(proyecto.espacioColor),
+            h('span', {},
+              h('span', { class: 'avance-proyecto__titulo' }, proyecto.nombre),
+              h('span', { class: 'texto-tenue' }, proyecto.espacioNombre))),
+          barraAvance(proyecto.avance, { etiqueta: `Avance de ${proyecto.nombre}` }),
+          h('span', { class: 'texto-tenue avance-proyecto__conteo' },
+            `${proyecto.items} ${proyecto.items === 1 ? 'ítem' : 'ítems'} · ${proyecto.hechos} ${proyecto.hechos === 1 ? 'hecho' : 'hechos'}`)))));
 }
 
 function filaItem(item, detalle) {
@@ -77,6 +98,7 @@ async function iniciar() {
         h('a', { class: 'panel tarjeta-espacio', href: 'espacios.html' },
           h('h3', {}, '+ Agregar o administrar espacios'),
           h('span', { class: 'texto-tenue' }, 'Crea, renombra o archiva espacios y proyectos.')))),
+    avancePorProyecto(datos.proyectos),
     h('div', { class: 'dos-columnas' },
       listaItems('Vencidos y próximos a vencer', datos.proximos,
         (item) => `${item.espacioNombre} · ${item.proyectoNombre}`,

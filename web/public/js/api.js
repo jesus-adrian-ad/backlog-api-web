@@ -1,7 +1,7 @@
 /**
  * Cliente HTTP de la API: adjunta el access token, renueva la sesión una vez ante un 401
  * usando la cookie de refresco, manda al login si la sesión ya no es válida
- * y expone los errores ProblemDetail como ApiError.
+ * y expone los errores ProblemDetail como ApiError. Envía JSON o FormData y puede devolver archivos (Blob).
  */
 import { API_URL } from './config.js';
 
@@ -28,9 +28,10 @@ export class ApiError extends Error {
   }
 }
 
-async function solicitar(ruta, { metodo = 'GET', cuerpo, autenticado = true } = {}) {
-  const headers = { Accept: 'application/json' };
-  if (cuerpo !== undefined) {
+async function solicitar(ruta, { metodo = 'GET', cuerpo, autenticado = true, archivo = false } = {}) {
+  const esFormulario = cuerpo instanceof FormData;
+  const headers = { Accept: archivo ? '*/*' : 'application/json' };
+  if (cuerpo !== undefined && !esFormulario) {
     headers['Content-Type'] = 'application/json';
   }
   const token = sesion.obtener();
@@ -41,8 +42,11 @@ async function solicitar(ruta, { metodo = 'GET', cuerpo, autenticado = true } = 
     method: metodo,
     headers,
     credentials: 'include',
-    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
+    body: cuerpo === undefined || esFormulario ? cuerpo : JSON.stringify(cuerpo)
   });
+  if (archivo && respuesta.ok) {
+    return respuesta.blob();
+  }
   const esJson = respuesta.headers.get('Content-Type')?.includes('json');
   const datos = respuesta.status !== 204 && esJson ? await respuesta.json() : null;
   if (!respuesta.ok) {
@@ -109,4 +113,15 @@ export function consulta(parametros) {
   }
   const texto = busqueda.toString();
   return texto ? `?${texto}` : '';
+}
+
+export async function descargar(ruta, nombre) {
+  const contenido = await api(ruta, { archivo: true });
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(contenido);
+  enlace.download = nombre;
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
 }

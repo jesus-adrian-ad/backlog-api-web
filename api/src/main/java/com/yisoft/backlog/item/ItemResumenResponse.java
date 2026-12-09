@@ -25,6 +25,8 @@ public record ItemResumenResponse(
         LocalDate fechaCompromiso,
         boolean vencido,
         Instant hechoEn,
+        int avance,
+        boolean avanceAjustado,
         List<EtiquetaResponse> etiquetas,
         int checklistHechos,
         int checklistTotal,

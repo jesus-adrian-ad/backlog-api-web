@@ -6,7 +6,7 @@
 import { api, consulta } from './api.js';
 import { pedirJustificacion } from './dialogos.js';
 import {
-  ESTADOS, ESTADOS_PENDIENTES, TEXTO, avisar, etiquetaVisual, fechaCompromiso, fechaLocal, formatearDiaDeInstante, h,
+  ESTADOS, ESTADOS_PENDIENTES, barraAvance, TEXTO, avisar, etiquetaVisual, fechaCompromiso, fechaLocal, formatearDiaDeInstante, h,
   horas, mensajeError, pildoraPrioridad, punto, reemplazar, requiereJustificacion
 } from './dom.js';
 import { encabezado, leerFiltros, resolverAmbito } from './contexto.js';
@@ -72,6 +72,7 @@ function tarjeta(item) {
       h('span', { class: 'tarjeta-item__tipo' }, TEXTO[item.tipo]),
       pildoraPrioridad(item.prioridad)),
     h('a', { class: 'tarjeta-item__titulo', href: `item.html?id=${item.id}` }, item.titulo),
+    barraAvance(item.avance, { ajustado: item.avanceAjustado }),
     estadoVista.mostrarProyecto && h('span', { class: 'texto-tenue' }, `${item.espacioNombre} · ${item.proyectoNombre}`),
     item.etiquetas.length > 0 && h('div', { class: 'chips' }, item.etiquetas.map(etiquetaVisual)),
     nota(item),

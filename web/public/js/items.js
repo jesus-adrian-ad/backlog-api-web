@@ -6,7 +6,7 @@
 import { api, consulta } from './api.js';
 import {
   ESTADOS_PENDIENTES, PRIORIDADES, TEXTO, TIPOS, etiquetaVisual, fechaCompromiso, formatearDiaDeInstante, h, horas,
-  pildoraEstado, pildoraPrioridad, reemplazar
+  barraAvance, pildoraEstado, pildoraPrioridad, reemplazar
 } from './dom.js';
 import { encabezado, leerFiltros, navegar, resolverAmbito } from './contexto.js';
 import { montarApp } from './layout.js';
@@ -112,7 +112,7 @@ function tabla(pagina, mostrarProyecto, hechas) {
     return h('div', { class: 'panel' }, h('p', { class: 'vacio' }, mensaje));
   }
   const encabezados = ['Título', mostrarProyecto && 'Proyecto', 'Tipo', hechas ? 'Terminado' : 'Estado', 'Prioridad',
-    'Etiquetas', 'Est.', 'Checklist', 'Compromiso'].filter(Boolean);
+    'Etiquetas', 'Est.', 'Avance', 'Compromiso'].filter(Boolean);
   return h('div', { class: 'panel panel--sin-padding tabla-contenedor' },
     h('table', { class: 'tabla' },
       h('thead', {}, h('tr', {}, encabezados.map((texto) => h('th', { scope: 'col' }, texto)))),
@@ -124,7 +124,7 @@ function tabla(pagina, mostrarProyecto, hechas) {
         h('td', {}, pildoraPrioridad(item.prioridad)),
         h('td', {}, h('span', { class: 'chips' }, item.etiquetas.map(etiquetaVisual))),
         h('td', {}, horas(item.estimacionHoras)),
-        h('td', {}, item.checklistTotal ? `${item.checklistHechos}/${item.checklistTotal}` : '—'),
+        h('td', { class: 'tabla__avance' }, barraAvance(item.avance, { ajustado: item.avanceAjustado })),
         h('td', {}, fechaCompromiso(item)))))));
 }
 

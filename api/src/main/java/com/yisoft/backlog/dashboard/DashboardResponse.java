@@ -9,6 +9,7 @@ import java.util.List;
 public record DashboardResponse(
         TotalesResponse totales,
         List<EspacioResumenResponse> espacios,
+        List<ProyectoAvanceResponse> proyectos,
         List<ItemResumenResponse> proximos,
         List<ItemResumenResponse> bloqueados) {
 }

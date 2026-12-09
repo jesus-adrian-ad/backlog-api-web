@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Casos de uso de ítems: búsqueda con filtros, alta y edición en proyectos activos, archivado,
- * checklist y cambios de estado, que quedan registrados en la bitácora con su justificación.
+ * checklist, ajuste de avance y cambios de estado, que quedan registrados en la bitácora con su justificación.
  */
 @Service
 @RequiredArgsConstructor
@@ -89,6 +89,13 @@ public class ItemService {
         String justificacion = normalizar(solicitud.justificacion());
         EstadoItem anterior = item.cambiarEstado(solicitud.estado(), justificacion, clock.instant());
         comentarioRepository.save(Comentario.cambioDeEstado(item, anterior, solicitud.estado(), justificacion));
+        return aResponse(item);
+    }
+
+    @Transactional
+    public ItemResponse ajustarAvance(Long id, AvanceRequest solicitud) {
+        Item item = obtener(id);
+        item.ajustarAvance(solicitud.manual());
         return aResponse(item);
     }
 

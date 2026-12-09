@@ -23,6 +23,8 @@ public interface ItemMapper {
     @Mapping(target = "checklistHechos", expression = "java(item.contarChecklistHechos())")
     @Mapping(target = "checklistTotal", expression = "java(item.getChecklist().size())")
     @Mapping(target = "motivoEstado", source = "motivoEstado")
+    @Mapping(target = "avance", expression = "java(item.calcularAvance())")
+    @Mapping(target = "avanceAjustado", expression = "java(item.tieneAvanceManual())")
     ItemResumenResponse aResumen(Item item, String motivoEstado, @Context LocalDate hoy);
 
     @Mapping(target = "proyectoId", source = "proyecto.id")
@@ -31,6 +33,9 @@ public interface ItemMapper {
     @Mapping(target = "espacioNombre", source = "proyecto.espacio.nombre")
     @Mapping(target = "espacioColor", source = "proyecto.espacio.color")
     @Mapping(target = "vencido", expression = "java(item.estaVencido(hoy))")
+    @Mapping(target = "avance", expression = "java(item.calcularAvance())")
+    @Mapping(target = "avanceAjustado", expression = "java(item.tieneAvanceManual())")
+    @Mapping(target = "avanceChecklist", expression = "java(item.calcularAvanceChecklist())")
     ItemResponse aResponse(Item item, @Context LocalDate hoy);
 
     ChecklistItemResponse aResponse(ChecklistItem punto);

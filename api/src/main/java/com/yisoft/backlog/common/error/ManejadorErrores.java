@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -38,6 +39,15 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
                 "El cuerpo de la solicitud no es JSON válido o contiene un valor no permitido");
         problema.setTitle("Solicitud inválida");
         return ResponseEntity.badRequest().headers(headers).body(problema);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException excepcion,
+            HttpHeaders headers, HttpStatusCode estado, WebRequest solicitud) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,
+                "Cada archivo puede pesar hasta 1 MB y la carga completa hasta 20 MB");
+        problema.setTitle("Archivo demasiado grande");
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).headers(headers).body(problema);
     }
 
     @Override

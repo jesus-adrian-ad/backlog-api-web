@@ -22,6 +22,15 @@ public interface ItemRepository extends JpaRepository<Item, Long>, JpaSpecificat
     List<ConteoEstado> contarPorEspacioYEstado();
 
     @Query("""
+            select new com.yisoft.backlog.item.AvanceFila(p.id, e.id, i.estado, i.avanceManual, count(c),
+                   coalesce(sum(case when c.hecho = true then 1 else 0 end), 0))
+            from Item i join i.proyecto p join p.espacio e left join i.checklist c
+            where i.archivado = false and p.archivado = false and e.archivado = false
+            group by i.id, p.id, e.id, i.estado, i.avanceManual
+            """)
+    List<AvanceFila> avancesActivos();
+
+    @Query("""
             select count(i) from Item i join i.proyecto p join p.espacio e
             where i.archivado = false and p.archivado = false and e.archivado = false
               and i.estado <> :hecho and i.fechaCompromiso < :hoy

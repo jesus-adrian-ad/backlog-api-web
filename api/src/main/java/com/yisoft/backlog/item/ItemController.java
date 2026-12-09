@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints de ítems: búsqueda global o por proyecto, alta, edición, archivado, cambio de estado y checklist.
+ * Endpoints de ítems: búsqueda global o por proyecto, alta, edición, archivado, cambio de estado, avance y checklist.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -70,6 +70,11 @@ public class ItemController {
     @PatchMapping("/items/{id}/estado")
     public ItemResponse cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoRequest solicitud) {
         return itemService.cambiarEstado(id, solicitud);
+    }
+
+    @PutMapping("/items/{id}/avance")
+    public ItemResponse ajustarAvance(@PathVariable Long id, @Valid @RequestBody AvanceRequest solicitud) {
+        return itemService.ajustarAvance(id, solicitud);
     }
 
     @DeleteMapping("/items/{id}")

@@ -1,12 +1,13 @@
 /**
  * Detalle de un ítem: alta y edición de sus datos, cambio de estado con justificación obligatoria al regresar
- * o bloquear, checklist y bitácora de comentarios y stoppers. Sin id en la URL funciona como "Nuevo ítem".
+ * o bloquear, avance (automático por checklist o ajustado a mano, con sugerencias de cambio de estado),
+ * checklist, notas vinculadas y bitácora de comentarios y stoppers. Sin id en la URL funciona como "Nuevo ítem".
  */
 import { api } from './api.js';
 import { abrirFormulario, confirmar } from './dialogos.js';
 import {
-  ESTADOS, PRIORIDADES, TEXTO, TIPOS, avisar, formatearInstante, h, mensajeError, numeroParametro, reemplazar,
-  requiereJustificacion
+  ESTADOS, PRIORIDADES, TEXTO, TIPOS, TRAZOS, avisar, barraAvance, formatearInstante, h, icono, mensajeError,
+  numeroParametro, reemplazar, requiereJustificacion
 } from './dom.js';
 import { montarApp } from './layout.js';
 
@@ -17,6 +18,7 @@ const vista = {
   etiquetas: [],
   app: null,
   estadoPendiente: null,
+  sugerenciaDescartada: null,
   secciones: {}
 };
 
@@ -155,6 +157,7 @@ async function aplicarEstado(destino, justificacion) {
     vista.estadoPendiente = null;
     avisar(`Estado: ${TEXTO[destino]}`);
     pintarEstado();
+    pintarAvance();
     await pintarComentarios();
   } catch (error) {
     avisar(mensajeError(error), true);
@@ -213,6 +216,163 @@ function pintarEstado() {
   reemplazar(contenedor, partes);
 }
 
+async function ajustarAvance(manual) {
+  try {
+    vista.item = await api(`/items/${vista.item.id}/avance`, { metodo: 'PUT', cuerpo: { manual } });
+    pintarAvance();
+  } catch (error) {
+    avisar(mensajeError(error), true);
+  }
+}
+
+function redondearAPaso(valor) {
+  return Math.round(valor / 5) * 5;
+}
+
+function sugerencia(item) {
+  if (vista.sugerenciaDescartada === `${item.estado}:${item.avance}`) {
+    return null;
+  }
+  if (item.avance === 100 && item.estado !== 'HECHO') {
+    return { clase: 'sugerencia sugerencia--exito', fuerte: 'Llegó al 100%.', texto: ' ¿Lo pasas a Hecho?', destino: 'HECHO', boton: 'Mover a Hecho' };
+  }
+  if (item.estado === 'BACKLOG' && item.avance > 0) {
+    return { clase: 'sugerencia sugerencia--info', fuerte: 'Ya tiene avance', texto: ' y sigue en Backlog. ¿Lo pasas a En progreso?', destino: 'EN_PROGRESO', boton: 'Pasar a En progreso' };
+  }
+  return null;
+}
+
+function explicacionAvance(item) {
+  const hechos = item.checklist.filter((punto) => punto.hecho).length;
+  if (item.estado === 'HECHO') {
+    return 'Está en Hecho, así que cuenta como 100%.';
+  }
+  if (item.avanceAjustado) {
+    return `Ajustado a mano. El checklist marcaría ${item.avanceChecklist}%.`;
+  }
+  return item.checklist.length
+    ? `Calculado del checklist: ${hechos} de ${item.checklist.length} puntos.`
+    : 'Sin checklist: agrega puntos o ajústalo a mano.';
+}
+
+function pintarAvance() {
+  const contenedor = vista.secciones.avance;
+  const item = vista.item;
+  if (!item) {
+    reemplazar(contenedor);
+    return;
+  }
+  const esHecho = item.estado === 'HECHO';
+  const segmento = (texto, activo, accion) => h('button', {
+    type: 'button',
+    role: 'radio',
+    'aria-checked': String(activo),
+    class: activo ? 'segmento segmento--activo' : 'segmento',
+    disabled: esHecho,
+    onclick: () => !activo && accion()
+  }, texto);
+  const partes = [
+    h('div', { class: 'seccion-titulo' },
+      h('h2', {}, 'Avance'),
+      h('div', { class: 'segmentos', role: 'radiogroup', 'aria-label': 'Cómo se calcula el avance' },
+        segmento('Automático', !item.avanceAjustado, () => ajustarAvance(null)),
+        segmento('Manual', item.avanceAjustado, () => ajustarAvance(redondearAPaso(item.avanceChecklist))))),
+    barraAvance(item.avance, { grande: true, etiqueta: 'Avance del ítem' }),
+    h('p', { class: 'texto-tenue avance-explicacion' }, explicacionAvance(item))
+  ];
+  if (item.avanceAjustado && !esHecho) {
+    const rango = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-describedby': 'avance-rango-valor' });
+    rango.value = String(item.avance);
+    const salida = h('output', { id: 'avance-rango-valor' }, `${item.avance}%`);
+    rango.addEventListener('input', () => {
+      salida.textContent = `${rango.value}%`;
+    });
+    rango.addEventListener('change', () => ajustarAvance(Number(rango.value)));
+    partes.push(h('label', { class: 'campo avance-rango' },
+      h('span', { class: 'avance-rango__etiqueta' }, 'Ajustar a mano (pasos de 5%)', salida), rango));
+  }
+  const propuesta = sugerencia(item);
+  if (propuesta) {
+    partes.push(h('div', { class: propuesta.clase, role: 'status' },
+      h('span', {}, h('strong', {}, propuesta.fuerte), propuesta.texto),
+      h('div', { class: 'acciones-fila' },
+        h('button', {
+          type: 'button',
+          class: 'boton boton--secundario boton--chico',
+          onclick: () => {
+            vista.sugerenciaDescartada = `${item.estado}:${item.avance}`;
+            pintarAvance();
+          }
+        }, 'Ahora no'),
+        h('button', {
+          type: 'button',
+          class: propuesta.destino === 'HECHO' ? 'boton boton--primario boton--chico' : 'boton boton--azul boton--chico',
+          onclick: () => aplicarEstado(propuesta.destino, null)
+        }, propuesta.boton))));
+  }
+  reemplazar(contenedor, partes);
+}
+
+async function crearNotaVinculada() {
+  try {
+    const nota = await api('/notas', {
+      metodo: 'POST',
+      cuerpo: { titulo: vista.item.titulo, contenido: `# ${vista.item.titulo}\n\n`, itemId: vista.item.id }
+    });
+    window.location.href = `notas.html?nota=${nota.id}`;
+  } catch (error) {
+    avisar(mensajeError(error), true);
+  }
+}
+
+async function vincularNotaExistente() {
+  const pagina = await api('/notas?tamano=500');
+  const candidatas = pagina.contenido.filter((nota) => nota.vinculo?.tipo !== 'ITEM' || nota.vinculo.id !== vista.item.id);
+  if (candidatas.length === 0) {
+    avisar('No hay otras notas para vincular; crea una nueva.');
+    return;
+  }
+  const datos = await abrirFormulario({
+    titulo: 'Vincular nota',
+    subtitulo: vista.item.titulo,
+    descripcion: 'Si la nota ya estaba vinculada a otro proyecto o ítem, se cambia a este.',
+    campos: [{ nombre: 'notaId', etiqueta: 'Nota', tipo: 'select', opciones: candidatas.map((nota) => ({ valor: nota.id, texto: nota.titulo })) }],
+    textoConfirmar: 'Vincular'
+  });
+  if (!datos) {
+    return;
+  }
+  try {
+    const nota = await api(`/notas/${datos.notaId}`);
+    await api(`/notas/${nota.id}`, {
+      metodo: 'PUT',
+      cuerpo: { titulo: nota.titulo, contenido: nota.contenido, carpetaId: nota.carpetaId, proyectoId: null, itemId: vista.item.id }
+    });
+    avisar('Nota vinculada');
+    await pintarNotas();
+  } catch (error) {
+    avisar(mensajeError(error), true);
+  }
+}
+
+async function pintarNotas() {
+  const contenedor = vista.secciones.notas;
+  if (!vista.item) {
+    reemplazar(contenedor);
+    return;
+  }
+  const pagina = await api(`/notas?itemId=${vista.item.id}`);
+  reemplazar(contenedor,
+    h('span', { class: 'campo' }, 'Notas vinculadas'),
+    pagina.contenido.length
+      ? h('div', { class: 'notas-vinculadas' }, pagina.contenido.map((nota) => h('a', { class: 'nota-vinculada', href: `notas.html?nota=${nota.id}` },
+        icono(TRAZOS.nota, 16), h('span', { class: 'nota-vinculada__titulo' }, nota.titulo))))
+      : h('p', { class: 'texto-tenue' }, 'Sin notas todavía.'),
+    h('div', { class: 'acciones-fila' },
+      h('button', { type: 'button', class: 'boton boton--secundario boton--chico', onclick: vincularNotaExistente }, 'Vincular nota'),
+      h('button', { type: 'button', class: 'boton boton--secundario boton--chico', onclick: crearNotaVinculada }, 'Nueva nota')));
+}
+
 function pintarAcciones() {
   const item = vista.item;
   const volver = item ? `items.html?proyectoId=${item.proyectoId}` : 'items.html';
@@ -234,6 +394,7 @@ async function accionChecklist(peticion) {
     await peticion();
     vista.item = await api(`/items/${vista.item.id}`);
     pintarChecklist();
+    pintarAvance();
   } catch (error) {
     avisar(mensajeError(error), true);
   }
@@ -373,11 +534,14 @@ async function iniciar() {
   vista.secciones = {
     estado: h('div', {}),
     acciones: h('div', { class: 'administracion' }),
+    avance: h('section', { class: 'panel administracion', 'aria-label': 'Avance' }),
+    notas: h('div', { class: 'administracion notas-del-item' }),
     checklist: h('section', { class: 'panel administracion', 'aria-label': 'Checklist' }),
     comentarios: h('section', { class: 'panel administracion', 'aria-label': 'Comentarios' })
   };
   if (!item) {
     vista.secciones.checklist.hidden = true;
+    vista.secciones.avance.hidden = true;
     vista.secciones.comentarios.hidden = true;
   }
 
@@ -388,7 +552,8 @@ async function iniciar() {
           item ? `${item.espacioNombre} / ${item.proyectoNombre} / #${item.id}` : 'Nuevo ítem'),
         h('h1', {}, item ? 'Detalle del ítem' : 'Nuevo ítem'))),
     h('div', { class: 'detalle' },
-      h('div', { class: 'detalle__cuerpo' }, formulario, vista.secciones.checklist, vista.secciones.comentarios),
+      h('div', { class: 'detalle__cuerpo' }, formulario, vista.secciones.avance, vista.secciones.checklist,
+        vista.secciones.comentarios),
       h('aside', { class: 'panel detalle__lateral', 'aria-label': 'Propiedades' },
         selectorProyecto(proyectoId),
         h('div', { class: 'rejilla-2' },
@@ -398,12 +563,14 @@ async function iniciar() {
           campoEntrada('fechaCompromiso', 'Compromiso', { type: 'date' }, item?.fechaCompromiso)),
         vista.secciones.estado,
         seleccionEtiquetas(item?.etiquetas.map((e) => e.id) ?? []),
+        vista.secciones.notas,
         vista.secciones.acciones)));
 
   pintarEstado();
   pintarAcciones();
   pintarChecklist();
-  await pintarComentarios();
+  pintarAvance();
+  await Promise.all([pintarComentarios(), pintarNotas()]);
   principal.removeAttribute('aria-busy');
   if (!item) {
     titulo.focus();

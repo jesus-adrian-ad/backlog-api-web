@@ -1,10 +1,26 @@
 /**
- * Estructura común de las pantallas internas: valida la sesión y arma la barra lateral con la navegación,
- * los espacios activos con sus proyectos y las altas rápidas de espacios y proyectos.
+ * Estructura común de las pantallas internas: valida la sesión, arma el riel de módulos (Backlog, Notas)
+ * y, para el backlog, la barra lateral con la navegación, los espacios activos con sus proyectos
+ * y las altas rápidas de espacios y proyectos.
  */
 import { api, cerrarSesion, irAlLogin } from './api.js';
 import { abrirFormulario } from './dialogos.js';
-import { avisar, h, mensajeError, punto, reemplazar } from './dom.js';
+import { avisar, h, icono, mensajeError, punto, reemplazar } from './dom.js';
+
+const MODULOS = [
+  {
+    clave: 'backlog',
+    texto: 'Backlog',
+    destino: 'inicio.html',
+    trazos: ['M4 4h4v16H4z', 'M10 4h4v10h-4z', 'M16 4h4v7h-4z']
+  },
+  {
+    clave: 'notas',
+    texto: 'Notas',
+    destino: 'notas.html',
+    trazos: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M9 13h6', 'M9 17h4']
+  }
+];
 
 const NAVEGACION = [
   { clave: 'inicio', texto: 'Inicio', destino: 'inicio.html' },
@@ -12,6 +28,47 @@ const NAVEGACION = [
   { clave: 'tablero', texto: 'Tablero', destino: 'tablero.html' },
   { clave: 'espacios', texto: 'Administrar espacios', destino: 'espacios.html' }
 ];
+
+function riel(usuario, moduloActivo) {
+  return h('nav', { class: 'riel', 'aria-label': 'Módulos' },
+    h('span', { class: 'riel__marca', 'aria-hidden': 'true' }, '</>'),
+    MODULOS.map((modulo) => h('a', {
+      href: modulo.destino,
+      class: modulo.clave === moduloActivo ? 'riel__modulo riel__modulo--activo' : 'riel__modulo',
+      'aria-current': modulo.clave === moduloActivo ? 'page' : null
+    }, icono(modulo.trazos), h('span', {}, modulo.texto))),
+    h('div', { class: 'riel__usuario' },
+      h('span', { class: 'riel__avatar', title: usuario.username }, usuario.username.charAt(0).toUpperCase()),
+      h('button', {
+        type: 'button',
+        class: 'riel__salir',
+        onclick: async () => {
+          await cerrarSesion().catch(() => undefined);
+          irAlLogin();
+        }
+      }, 'Salir')));
+}
+
+async function verificarSesion() {
+  try {
+    return await api('/usuarios/me');
+  } catch {
+    irAlLogin();
+    return new Promise(() => {});
+  }
+}
+
+function colocarRiel(usuario, modulo) {
+  const app = document.querySelector('.app');
+  app.querySelector('.riel')?.remove();
+  app.prepend(riel(usuario, modulo));
+}
+
+export async function montarModulo(modulo) {
+  const usuario = await verificarSesion();
+  colocarRiel(usuario, modulo);
+  return { usuario };
+}
 
 function enlace(texto, destino, activo, ...extra) {
   return h('a', {
@@ -80,13 +137,8 @@ function bloqueEspacio(espacio, proyectos, contexto) {
 
 export async function montarApp(contexto = {}) {
   const lateral = document.getElementById('lateral');
-  let usuario;
-  try {
-    usuario = await api('/usuarios/me');
-  } catch {
-    irAlLogin();
-    return new Promise(() => {});
-  }
+  const usuario = await verificarSesion();
+  colocarRiel(usuario, 'backlog');
   const espacios = await api('/espacios');
   const proyectos = await Promise.all(espacios.map((espacio) => api(`/espacios/${espacio.id}/proyectos`)));
   const proyectosPorEspacio = new Map(espacios.map((espacio, indice) => [espacio.id, proyectos[indice]]));
@@ -102,18 +154,7 @@ export async function montarApp(contexto = {}) {
     h('nav', { class: 'lateral__nav', 'aria-label': 'Espacios' },
       h('span', { class: 'lateral__seccion' }, 'Espacios'),
       espacios.map((espacio) => bloqueEspacio(espacio, proyectosPorEspacio.get(espacio.id), contexto)),
-      h('button', { type: 'button', class: 'lateral__accion', onclick: crearEspacio }, '+ Agregar espacio')),
-    h('div', { class: 'lateral__usuario' },
-      h('span', { class: 'lateral__avatar', 'aria-hidden': 'true' }, usuario.username.charAt(0)),
-      h('span', { class: 'lateral__nombre' }, usuario.username),
-      h('button', {
-        type: 'button',
-        class: 'lateral__salir',
-        onclick: async () => {
-          await cerrarSesion().catch(() => undefined);
-          irAlLogin();
-        }
-      }, 'Salir')));
+      h('button', { type: 'button', class: 'lateral__accion', onclick: crearEspacio }, '+ Agregar espacio')));
 
   return { usuario, espacios, proyectosPorEspacio };
 }

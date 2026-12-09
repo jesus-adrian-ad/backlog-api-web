@@ -13,6 +13,8 @@ public interface ProyectoRepository extends JpaRepository<Proyecto, Long> {
 
     List<Proyecto> findAllByEspacioIdAndArchivadoFalseOrderByNombreAsc(Long espacioId);
 
+    List<Proyecto> findAllByArchivadoFalseAndEspacioArchivadoFalseOrderByNombreAsc();
+
     boolean existsByEspacioIdAndNombreIgnoreCaseAndArchivadoFalse(Long espacioId, String nombre);
 
     boolean existsByEspacioIdAndNombreIgnoreCaseAndArchivadoFalseAndIdNot(Long espacioId, String nombre, Long id);

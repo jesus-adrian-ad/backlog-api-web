@@ -39,6 +39,7 @@ import org.springframework.util.StringUtils;
 /**
  * Ítem del backlog. Es la raíz de su checklist y concentra las reglas de cambio de estado:
  * un regreso o un bloqueo exige justificación, y {@code hechoEn} guarda cuándo llegó a Hecho mientras siga ahí.
+ * El avance se calcula con {@link Avance}; {@code avanceManual} solo existe cuando se ajustó a mano.
  */
 @Entity
 @Table(name = "item")
@@ -80,6 +81,9 @@ public class Item {
 
     @Column(name = "hecho_en")
     private Instant hechoEn;
+
+    @Column(name = "avance_manual")
+    private Integer avanceManual;
 
     @Column(nullable = false)
     private boolean archivado;
@@ -124,6 +128,25 @@ public class Item {
         estado = destino;
         hechoEn = destino == EstadoItem.HECHO ? ahora : null;
         return anterior;
+    }
+
+    void ajustarAvance(Integer manual) {
+        if (manual != null && !Avance.esAjusteValido(manual)) {
+            throw new RegistroInvalidoException("El avance va de 0 a 100 en pasos de " + Avance.PASO);
+        }
+        this.avanceManual = manual;
+    }
+
+    public int calcularAvance() {
+        return Avance.calcular(estado, avanceManual, checklist.size(), contarChecklistHechos());
+    }
+
+    public int calcularAvanceChecklist() {
+        return Avance.delChecklist(checklist.size(), contarChecklistHechos());
+    }
+
+    public boolean tieneAvanceManual() {
+        return avanceManual != null;
     }
 
     void archivar() {

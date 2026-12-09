@@ -1,7 +1,7 @@
 package com.yisoft.backlog.dashboard;
 
 /**
- * Resumen de un espacio activo: proyectos activos y número de ítems por estado.
+ * Resumen de un espacio activo: proyectos activos, número de ítems por estado y avance promedio de sus ítems.
  */
 public record EspacioResumenResponse(
         Long id,
@@ -11,5 +11,6 @@ public record EspacioResumenResponse(
         long backlog,
         long enProgreso,
         long bloqueados,
-        long hechos) {
+        long hechos,
+        int avance) {
 }

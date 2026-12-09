@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -100,6 +101,45 @@ class ItemFlujoIT extends PruebaIntegracion {
         mvc.perform(get("/api/v1/items").param("proyectoId", String.valueOf(proyectoId))
                         .param("estado", "BACKLOG", "EN_PROGRESO", "BLOQUEADO").with(jwt()))
                 .andExpect(jsonPath("$.totalElementos").value(1));
+    }
+
+    @Test
+    void avanceSeCalculaDelChecklistSeAjustaAManoYEnHechoVale100() throws Exception {
+        long itemId = crearItem("Con avance");
+        long punto = id(enviar(post("/api/v1/items/" + itemId + "/checklist"), "{\"texto\": \"Paso 1\"}"));
+        enviar(post("/api/v1/items/" + itemId + "/checklist"), "{\"texto\": \"Paso 2\"}");
+        enviar(post("/api/v1/items/" + itemId + "/checklist"), "{\"texto\": \"Paso 3\"}");
+        mvc.perform(conJson(patch("/api/v1/items/" + itemId + "/checklist/" + punto), "{\"hecho\": true}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/items/" + itemId).with(jwt()))
+                .andExpect(jsonPath("$.avance").value(33))
+                .andExpect(jsonPath("$.avanceAjustado").value(false));
+        mvc.perform(conJson(put("/api/v1/items/" + itemId + "/avance"), "{\"manual\": 7}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(conJson(put("/api/v1/items/" + itemId + "/avance"), "{\"manual\": 70}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avance").value(70))
+                .andExpect(jsonPath("$.avanceAjustado").value(true))
+                .andExpect(jsonPath("$.avanceChecklist").value(33));
+        cambiarEstado(itemId, "{\"estado\": \"HECHO\"}").andExpect(jsonPath("$.avance").value(100));
+        cambiarEstado(itemId, "{\"estado\": \"EN_PROGRESO\", \"justificacion\": \"Faltó algo\"}")
+                .andExpect(jsonPath("$.avance").value(70));
+        mvc.perform(conJson(put("/api/v1/items/" + itemId + "/avance"), "{\"manual\": null}"))
+                .andExpect(jsonPath("$.avance").value(33));
+    }
+
+    @Test
+    void dashboardPromediaElAvancePorProyectoContandoHechosComo100() throws Exception {
+        long hecho = crearItem("Terminado");
+        long pendiente = crearItem("A medias");
+        cambiarEstado(hecho, "{\"estado\": \"HECHO\"}").andExpect(status().isOk());
+        mvc.perform(conJson(put("/api/v1/items/" + pendiente + "/avance"), "{\"manual\": 50}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/dashboard").with(jwt()))
+                .andExpect(jsonPath("$.proyectos[?(@.id == " + proyectoId + ")].avance").value(contains(75)))
+                .andExpect(jsonPath("$.proyectos[?(@.id == " + proyectoId + ")].hechos").value(contains(1)));
     }
 
     @Test
