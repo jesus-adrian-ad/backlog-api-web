@@ -897,3 +897,6 @@ fieldset.campo legend { padding: 0; margin-bottom: 6px; }
 @media (max-width: 760px) {
   .reunion-filtro-movil { display: block; min-height: 40px; }
 }
+
+.reunion-punto__traspaso { flex: none; border: 1px solid var(--yi-borde); background: #FFFFFF; color: var(--yi-azul); font: inherit; font-size: 0.75rem; font-weight: 600; border-radius: 999px; padding: 2px 10px; cursor: pointer; white-space: nowrap; }
+.reunion-punto__traspaso:hover { background: var(--yi-azul-claro); }

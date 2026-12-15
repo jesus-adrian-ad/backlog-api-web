@@ -48,6 +48,10 @@ public class PuntoReunion {
     @Column(nullable = false)
     private int nivel;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "traspasado_a_id")
+    private Reunion traspasadoA;
+
     PuntoReunion(Reunion reunion, Long proyectoId, String seccion, int orden, String texto, int nivel) {
         this.reunion = reunion;
         this.proyectoId = proyectoId;
@@ -55,6 +59,15 @@ public class PuntoReunion {
         this.orden = orden;
         this.texto = texto;
         this.nivel = nivel;
+    }
+
+    boolean pendiente() {
+        return !hecho && traspasadoA == null;
+    }
+
+    void traspasarA(Reunion destino) {
+        this.hecho = true;
+        this.traspasadoA = destino;
     }
 
     void editar(String texto, Boolean hecho, Integer nivel) {

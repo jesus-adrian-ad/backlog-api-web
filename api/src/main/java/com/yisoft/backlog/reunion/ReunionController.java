@@ -66,6 +66,11 @@ public class ReunionController {
         return reunionService.quitarProyecto(id, proyectoId);
     }
 
+    @PostMapping("/{id}/traer-pendientes")
+    public TraspasoResponse traerPendientes(@PathVariable Long id) {
+        return reunionService.traerPendientes(id);
+    }
+
     @PostMapping("/{id}/puntos")
     @ResponseStatus(HttpStatus.CREATED)
     public ReunionResponse agregarPunto(@PathVariable Long id, @Valid @RequestBody PuntoRequest solicitud) {

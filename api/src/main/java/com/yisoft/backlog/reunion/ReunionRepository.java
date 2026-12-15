@@ -25,5 +25,8 @@ public interface ReunionRepository extends JpaRepository<Reunion, Long> {
             LocalDate hasta);
 
     @EntityGraph(attributePaths = "puntos")
+    Optional<Reunion> findFirstByTipoAndFechaBeforeOrderByFechaDescIdDesc(TipoReunion tipo, LocalDate fecha);
+
+    @EntityGraph(attributePaths = "puntos")
     Optional<Reunion> findWithPuntosById(Long id);
 }

@@ -2,7 +2,7 @@
  * Notas de reuniones (daily, weekly, puntual y 1 a 1): filtro por tipo en el lateral, lista con avance, alta con un
  * clic y editor organizado por proyectos del backlog: cada proyecto agregado es un bloque con Logros, Acuerdos,
  * Pendientes y Bloqueos, con puntos de casilla por línea y sangría de hasta dos niveles. Enter pasa al campo de
- * nuevo punto, Tab y Mayús+Tab sangran, Retroceso en un punto vacío lo borra.
+ * nuevo punto, Tab y Mayús+Tab sangran, Retroceso en un punto vacío lo borra. Las daily y weekly pueden traer los pendientes de la anterior.
  */
 import { api, consulta } from './api.js';
 import { abrirFormulario, confirmar } from './dialogos.js';
@@ -154,6 +154,18 @@ function eliminarPunto(punto, enfocar) {
   return ejecutar(() => api(`/reuniones/${estado.reunion.id}/puntos/${punto.id}`, { metodo: 'DELETE' }), enfocar);
 }
 
+async function traerPendientes() {
+  try {
+    const resultado = await api(`/reuniones/${estado.reunion.id}/traer-pendientes`, { metodo: 'POST' });
+    aplicar(resultado.reunion);
+    avisar(resultado.traidos === 0
+      ? `No hay pendientes por traer de «${resultado.origen}».`
+      : `Se trajeron ${resultado.traidos} pendientes de «${resultado.origen}».`);
+  } catch (error) {
+    avisar(mensajeError(error), true);
+  }
+}
+
 async function opcionesProyecto() {
   const usados = new Set(estado.reunion.bloques.map((bloque) => bloque.proyectoId));
   const espacios = await api('/espacios');
@@ -241,7 +253,7 @@ function comoTexto(reunion) {
     for (const seccion of bloque.secciones.filter((item) => item.puntos.length > 0)) {
       lineas.push(`  ${seccion.nombre}`);
       for (const punto of seccion.puntos) {
-        lineas.push(`${'  '.repeat(punto.nivel + 2)}- [${punto.hecho ? 'x' : ' '}] ${punto.texto}`);
+        lineas.push(`${'  '.repeat(punto.nivel + 2)}- [${punto.hecho ? 'x' : ' '}] ${punto.texto}${punto.traspasadoTitulo ? ` (pasó a ${punto.traspasadoTitulo})` : ''}`);
       }
     }
     lineas.push('');
@@ -314,6 +326,12 @@ function filaPunto(bloque, seccion, indice, punto) {
         onchange: (evento) => editarPunto(punto, { hecho: evento.target.checked })
       })),
     campo,
+    punto.traspasadoId && h('button', {
+      type: 'button',
+      class: 'reunion-punto__traspaso',
+      title: 'Abrir la reunión a la que pasó este pendiente',
+      onclick: () => abrir(punto.traspasadoId)
+    }, `→ ${punto.traspasadoTitulo}`),
     h('button', {
       type: 'button',
       class: 'reunion-punto__quitar',
@@ -412,6 +430,11 @@ function pintarEditor() {
     h('div', { class: 'notas-editor__barra' },
       h('button', { type: 'button', class: 'boton boton--secundario boton--chico solo-movil', onclick: () => cambiarVistaMovil('lista') }, '‹ Lista'),
       h('span', { class: 'notas-editor__migas' }, `Notas / Reuniones / ${reunion.nombreTipo}`),
+      (reunion.tipo === 'DAILY' || reunion.tipo === 'WEEKLY') && h('button', {
+        type: 'button',
+        class: 'boton boton--secundario boton--chico',
+        onclick: traerPendientes
+      }, 'Traer pendientes'),
       h('button', { type: 'button', class: 'boton boton--secundario boton--chico', onclick: copiarComoTexto }, 'Copiar como texto'),
       h('button', { type: 'button', class: 'boton boton--aviso boton--chico', onclick: eliminar }, 'Eliminar')),
     h('div', { class: 'notas-editor__cuerpo' },

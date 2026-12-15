@@ -126,6 +126,22 @@ public class ReunionService {
         return respuesta(reunion);
     }
 
+    @Transactional
+    public TraspasoResponse traerPendientes(Long id) {
+        Reunion destino = obtener(id);
+        if (destino.getTipo() != TipoReunion.DAILY && destino.getTipo() != TipoReunion.WEEKLY) {
+            throw new RegistroInvalidoException("Solo las daily y las weekly traen pendientes de la anterior.");
+        }
+        Reunion origen = reunionRepository
+                .findFirstByTipoAndFechaBeforeOrderByFechaDescIdDesc(destino.getTipo(), destino.getFecha())
+                .orElseThrow(() -> new RecursoNoEncontradoException("No hay una reunión anterior de este tipo."));
+        if (destino.total() + origen.pendientes().size() > Reunion.MAXIMO_PUNTOS) {
+            throw new RegistroInvalidoException("La reunión no admite más de " + Reunion.MAXIMO_PUNTOS + " puntos.");
+        }
+        int traidos = destino.traerPendientes(origen);
+        return new TraspasoResponse(traidos, origen.getTitulo(), respuesta(destino));
+    }
+
     private ReunionResponse respuesta(Reunion reunion) {
         Map<Long, Proyecto> proyectos = proyectoRepository.findAllById(reunion.getProyectoIds()).stream()
                 .collect(Collectors.toMap(Proyecto::getId, Function.identity()));

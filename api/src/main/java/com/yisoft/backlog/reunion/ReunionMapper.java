@@ -14,6 +14,8 @@ import org.mapstruct.MappingConstants;
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING)
 public interface ReunionMapper {
 
+    @Mapping(target = "traspasadoId", source = "traspasadoA.id")
+    @Mapping(target = "traspasadoTitulo", source = "traspasadoA.titulo")
     PuntoResponse aPunto(PuntoReunion punto);
 
     @Mapping(target = "nombreTipo", expression = "java(reunion.getTipo().nombre())")

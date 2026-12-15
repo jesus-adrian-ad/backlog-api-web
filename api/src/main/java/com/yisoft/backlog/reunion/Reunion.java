@@ -112,6 +112,23 @@ public class Reunion {
         return punto;
     }
 
+    List<PuntoReunion> pendientes() {
+        return puntos.stream().filter(PuntoReunion::pendiente)
+                .sorted(Comparator.comparingInt(PuntoReunion::getOrden).thenComparing(PuntoReunion::getId)).toList();
+    }
+
+    int traerPendientes(Reunion origen) {
+        List<PuntoReunion> pendientes = origen.pendientes();
+        for (PuntoReunion pendiente : pendientes) {
+            if (pendiente.getProyectoId() != null) {
+                agregarProyecto(pendiente.getProyectoId());
+            }
+            agregarPunto(pendiente.getProyectoId(), pendiente.getSeccion(), pendiente.getTexto(), pendiente.getNivel());
+            pendiente.traspasarA(this);
+        }
+        return pendientes.size();
+    }
+
     List<PuntoReunion> puntosDe(Long proyectoId, String seccion) {
         return puntos.stream()
                 .filter(p -> Objects.equals(p.getProyectoId(), proyectoId) && p.getSeccion().equals(seccion))

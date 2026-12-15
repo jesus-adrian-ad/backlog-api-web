@@ -189,6 +189,66 @@ class ReunionIT extends PruebaIntegracion {
         mvc.perform(get("/api/v1/reuniones").param("q", clave).with(jwt())).andExpect(jsonPath("$", hasSize(0)));
     }
 
+    @Test
+    void traerPendientesCopiaLoAbiertoCierraElOriginalYEncadenaSemanaTrasSemana() throws Exception {
+        long proyecto = crearProyecto("Epsilon");
+        String semana1 = enviar(post("/api/v1/reuniones"), "{\"tipo\": \"WEEKLY\", \"fecha\": \"2038-06-07\"}");
+        String base1 = "/api/v1/reuniones/" + id(semana1);
+        enviar(post(base1 + "/proyectos"), "{\"proyectoId\": " + proyecto + "}");
+        String alta = "{\"proyectoId\": " + proyecto + ", ";
+        enviar(post(base1 + "/puntos"), alta + "\"seccion\": \"Pendientes\", \"texto\": \"Abierto\"}");
+        enviar(post(base1 + "/puntos"), alta + "\"seccion\": \"Pendientes\", \"texto\": \"Detalle\", \"nivel\": 1}");
+        String cerrado = enviar(post(base1 + "/puntos"), alta + "\"seccion\": \"Logros\", \"texto\": \"Listo\"}");
+        enviar(post(base1 + "/puntos"), "{\"seccion\": \"Bloqueos\", \"texto\": \"Sin dueño\"}");
+        long listo = ((Number) JsonPath.read(cerrado, "$.bloques[0].secciones[0].puntos[0].id")).longValue();
+        enviar(patch(base1 + "/puntos/" + listo), "{\"hecho\": true}");
+
+        String semana2 = enviar(post("/api/v1/reuniones"), "{\"tipo\": \"WEEKLY\", \"fecha\": \"2038-06-14\"}");
+        String base2 = "/api/v1/reuniones/" + id(semana2);
+        String tituloSemana2 = JsonPath.read(semana2, "$.titulo");
+
+        mvc.perform(post(base2 + "/traer-pendientes").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.traidos").value(3))
+                .andExpect(jsonPath("$.origen").value(JsonPath.<String>read(semana1, "$.titulo")))
+                .andExpect(jsonPath("$.reunion.total").value(3))
+                .andExpect(jsonPath("$.reunion.bloques[0].proyecto").value("Epsilon"))
+                .andExpect(jsonPath("$.reunion.bloques[0].secciones[2].puntos[*].texto").value(contains("Abierto", "Detalle")))
+                .andExpect(jsonPath("$.reunion.bloques[0].secciones[2].puntos[1].nivel").value(1))
+                .andExpect(jsonPath("$.reunion.bloques[0].secciones[0].puntos", hasSize(0)))
+                .andExpect(jsonPath("$.reunion.bloques[1].proyecto").value("Sin proyecto"))
+                .andExpect(jsonPath("$.reunion.bloques[1].secciones[3].puntos[0].texto").value("Sin dueño"));
+
+        mvc.perform(get(base1).with(jwt()))
+                .andExpect(jsonPath("$.hechos").value(4))
+                .andExpect(jsonPath("$.bloques[0].secciones[2].puntos[0].hecho").value(true))
+                .andExpect(jsonPath("$.bloques[0].secciones[2].puntos[0].traspasadoId").value((int) id(semana2)))
+                .andExpect(jsonPath("$.bloques[0].secciones[2].puntos[0].traspasadoTitulo").value(tituloSemana2))
+                .andExpect(jsonPath("$.bloques[0].secciones[0].puntos[0].traspasadoId").doesNotExist());
+
+        mvc.perform(post(base2 + "/traer-pendientes").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.traidos").value(0))
+                .andExpect(jsonPath("$.reunion.total").value(3));
+
+        String semana3 = enviar(post("/api/v1/reuniones"), "{\"tipo\": \"WEEKLY\", \"fecha\": \"2038-06-21\"}");
+        mvc.perform(post("/api/v1/reuniones/" + id(semana3) + "/traer-pendientes").with(jwt()))
+                .andExpect(jsonPath("$.traidos").value(3))
+                .andExpect(jsonPath("$.origen").value(tituloSemana2));
+    }
+
+    @Test
+    void traerPendientesValidaTipoYExistenciaDeAnterior() throws Exception {
+        long puntual = id(enviar(post("/api/v1/reuniones"), "{\"tipo\": \"PUNTUAL\", \"fecha\": \"2038-02-02\"}"));
+        long primera = id(enviar(post("/api/v1/reuniones"), "{\"tipo\": \"WEEKLY\", \"fecha\": \"1999-01-04\"}"));
+        mvc.perform(post("/api/v1/reuniones/" + puntual + "/traer-pendientes").with(jwt()))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(post("/api/v1/reuniones/" + primera + "/traer-pendientes").with(jwt()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/reuniones/999999999/traer-pendientes").with(jwt())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/reuniones/" + primera + "/traer-pendientes")).andExpect(status().isUnauthorized());
+    }
+
     private long crearProyecto(String nombre) throws Exception {
         String espacio = enviar(post("/api/v1/espacios"),
                 "{\"nombre\": \"Espacio " + System.nanoTime() % 100000 + "\", \"color\": \"#1B4965\"}");
