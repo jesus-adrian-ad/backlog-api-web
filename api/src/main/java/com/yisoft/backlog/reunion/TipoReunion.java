@@ -5,37 +5,33 @@ import java.time.temporal.IsoFields;
 import java.util.List;
 
 /**
- * Tipos de reunión con su nombre, las secciones de su plantilla y el título que se genera por defecto.
+ * Tipos de reunión con su nombre, las secciones comunes que se llevan por proyecto y el título que se genera por defecto.
  */
 public enum TipoReunion {
 
-    DAILY("Daily", List.of("Ayer", "Hoy", "Bloqueos")),
-    WEEKLY("Weekly", List.of("Logros", "Pendientes", "Acuerdos")),
-    PUNTUAL("Reunión puntual", List.of("Asistentes", "Temas", "Acuerdos")),
-    UNO_A_UNO("1 a 1", List.of("Temas", "Acciones", "Para la próxima"));
+    DAILY("Daily"),
+    WEEKLY("Weekly"),
+    PUNTUAL("Reunión puntual"),
+    UNO_A_UNO("1 a 1");
+
+    public static final List<String> SECCIONES = List.of("Logros", "Acuerdos", "Pendientes", "Bloqueos");
 
     private static final String[] DIAS = {"lun", "mar", "mié", "jue", "vie", "sáb", "dom"};
     private static final String[] MESES = {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct",
             "nov", "dic"};
 
     private final String nombre;
-    private final List<String> secciones;
 
-    TipoReunion(String nombre, List<String> secciones) {
+    TipoReunion(String nombre) {
         this.nombre = nombre;
-        this.secciones = secciones;
     }
 
     public String nombre() {
         return nombre;
     }
 
-    public List<String> secciones() {
-        return secciones;
-    }
-
-    public boolean admiteSeccion(String seccion) {
-        return secciones.contains(seccion);
+    public static boolean admiteSeccion(String seccion) {
+        return SECCIONES.contains(seccion);
     }
 
     public String tituloPorDefecto(LocalDate fecha) {

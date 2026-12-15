@@ -1,10 +1,11 @@
 /**
  * Notas de reuniones (daily, weekly, puntual y 1 a 1): filtro por tipo en el lateral, lista con avance, alta con un
- * clic desde la plantilla del tipo y editor de puntos con casilla por línea, sangría de hasta dos niveles y secciones
- * propias de cada tipo. Enter pasa al campo de nuevo punto, Tab y Mayús+Tab sangran, Retroceso en un punto vacío lo borra.
+ * clic y editor organizado por proyectos del backlog: cada proyecto agregado es un bloque con Logros, Acuerdos,
+ * Pendientes y Bloqueos, con puntos de casilla por línea y sangría de hasta dos niveles. Enter pasa al campo de
+ * nuevo punto, Tab y Mayús+Tab sangran, Retroceso en un punto vacío lo borra.
  */
 import { api, consulta } from './api.js';
-import { confirmar } from './dialogos.js';
+import { abrirFormulario, confirmar } from './dialogos.js';
 import { TRAZOS, avisar, fechaLocal, formatearFecha, h, icono, mensajeError, parametrosUrl, reemplazar } from './dom.js';
 import { montarModulo } from './layout.js';
 
@@ -131,9 +132,17 @@ async function ejecutar(accion, enfocar = null) {
   }
 }
 
-function agregarPunto(seccion, texto, nivel) {
+function datoNuevo(proyectoId, seccion) {
+  return `${proyectoId ?? 'sin'}|${seccion}`;
+}
+
+function claveNuevo(proyectoId, seccion) {
+  return `nuevo:${datoNuevo(proyectoId, seccion)}`;
+}
+
+function agregarPunto(proyectoId, seccion, texto, nivel) {
   return ejecutar(() => api(`/reuniones/${estado.reunion.id}/puntos`,
-    { metodo: 'POST', cuerpo: { seccion, texto, nivel } }), `nuevo:${seccion}`);
+    { metodo: 'POST', cuerpo: { proyectoId, seccion, texto, nivel } }), claveNuevo(proyectoId, seccion));
 }
 
 function editarPunto(punto, cambios, enfocar = `punto:${punto.id}`) {
@@ -143,6 +152,54 @@ function editarPunto(punto, cambios, enfocar = `punto:${punto.id}`) {
 
 function eliminarPunto(punto, enfocar) {
   return ejecutar(() => api(`/reuniones/${estado.reunion.id}/puntos/${punto.id}`, { metodo: 'DELETE' }), enfocar);
+}
+
+async function opcionesProyecto() {
+  const usados = new Set(estado.reunion.bloques.map((bloque) => bloque.proyectoId));
+  const espacios = await api('/espacios');
+  const grupos = await Promise.all(espacios.filter((espacio) => !espacio.archivado).map(async (espacio) => {
+    const proyectos = await api(`/espacios/${espacio.id}/proyectos`);
+    return proyectos.filter((proyecto) => !proyecto.archivado && !usados.has(proyecto.id))
+      .map((proyecto) => ({ valor: proyecto.id, texto: `${espacio.nombre} · ${proyecto.nombre}` }));
+  }));
+  return grupos.flat();
+}
+
+async function agregarProyecto() {
+  try {
+    const opciones = await opcionesProyecto();
+    if (opciones.length === 0) {
+      avisar('Todos tus proyectos ya están en esta reunión, o aún no creas ninguno en el backlog.', true);
+      return;
+    }
+    const datos = await abrirFormulario({
+      titulo: 'Agregar proyecto',
+      subtitulo: estado.reunion.titulo,
+      campos: [{ nombre: 'proyectoId', etiqueta: 'Proyecto del backlog', tipo: 'select', opciones, requerido: true }],
+      textoConfirmar: 'Agregar'
+    });
+    if (datos) {
+      await ejecutar(() => api(`/reuniones/${estado.reunion.id}/proyectos`,
+        { metodo: 'POST', cuerpo: { proyectoId: Number(datos.proyectoId) } }), null);
+    }
+  } catch (error) {
+    avisar(mensajeError(error), true);
+  }
+}
+
+async function quitarProyecto(bloque) {
+  const acepta = await confirmar({
+    titulo: 'Quitar proyecto',
+    mensaje: `Se quitará «${bloque.proyecto}» de esta reunión junto con sus ${contarPuntos(bloque)} puntos.`,
+    textoConfirmar: 'Quitar'
+  });
+  if (acepta) {
+    await ejecutar(() => api(`/reuniones/${estado.reunion.id}/proyectos/${bloque.proyectoId}`, { metodo: 'DELETE' }));
+  }
+}
+
+function contarPuntos(bloque) {
+  return bloque.secciones.reduce((suma, seccion) => suma + seccion.puntos.length, 0);
 }
 
 async function renombrar(titulo, fecha) {
@@ -179,13 +236,13 @@ async function eliminar() {
 
 function comoTexto(reunion) {
   const lineas = [reunion.titulo, ''];
-  for (const seccion of reunion.secciones) {
-    lineas.push(seccion.nombre);
-    if (seccion.puntos.length === 0) {
-      lineas.push('  (sin puntos)');
-    }
-    for (const punto of seccion.puntos) {
-      lineas.push(`${'  '.repeat(punto.nivel + 1)}- [${punto.hecho ? 'x' : ' '}] ${punto.texto}`);
+  for (const bloque of reunion.bloques) {
+    lineas.push(bloque.proyecto.toUpperCase());
+    for (const seccion of bloque.secciones.filter((item) => item.puntos.length > 0)) {
+      lineas.push(`  ${seccion.nombre}`);
+      for (const punto of seccion.puntos) {
+        lineas.push(`${'  '.repeat(punto.nivel + 2)}- [${punto.hecho ? 'x' : ' '}] ${punto.texto}`);
+      }
     }
     lineas.push('');
   }
@@ -214,7 +271,7 @@ function enfocarPendiente() {
   estado.contenedores.editor.querySelector(selector)?.focus();
 }
 
-function filaPunto(seccion, indice, punto) {
+function filaPunto(bloque, seccion, indice, punto) {
   const campo = h('input', {
     type: 'text',
     class: 'reunion-punto__texto',
@@ -235,7 +292,7 @@ function filaPunto(seccion, indice, punto) {
     if (evento.key === 'Enter') {
       evento.preventDefault();
       campo.blur();
-      estado.contenedores.editor.querySelector(`[data-nuevo="${CSS.escape(seccion.nombre)}"] input`)?.focus();
+      estado.contenedores.editor.querySelector(`[data-nuevo="${CSS.escape(datoNuevo(bloque.proyectoId, seccion.nombre))}"] input`)?.focus();
     } else if (evento.key === 'Tab') {
       const nivel = punto.nivel + (evento.shiftKey ? -1 : 1);
       if (nivel >= 0 && nivel <= 2) {
@@ -245,7 +302,7 @@ function filaPunto(seccion, indice, punto) {
     } else if (evento.key === 'Backspace' && campo.value === '') {
       evento.preventDefault();
       const anterior = seccion.puntos[indice - 1];
-      eliminarPunto(punto, anterior ? `punto:${anterior.id}` : `nuevo:${seccion.nombre}`);
+      eliminarPunto(punto, anterior ? `punto:${anterior.id}` : claveNuevo(bloque.proyectoId, seccion.nombre));
     }
   });
   return h('li', { class: 'reunion-punto', 'data-punto': punto.id, style: { 'margin-left': `${punto.nivel * 28}px` } },
@@ -265,20 +322,20 @@ function filaPunto(seccion, indice, punto) {
     }, '×'));
 }
 
-function campoNuevo(seccion) {
+function campoNuevo(bloque, seccion) {
   const campo = h('input', {
     type: 'text',
     class: 'reunion-punto__texto',
     maxlength: 500,
     placeholder: 'Añadir punto…',
-    'aria-label': `Nuevo punto en ${seccion.nombre}`
+    'aria-label': `Nuevo punto en ${seccion.nombre} de ${bloque.proyecto}`
   });
   const guardar = () => {
     const texto = campo.value.trim();
     if (texto) {
       const ultimo = seccion.puntos.at(-1);
       campo.value = '';
-      agregarPunto(seccion.nombre, texto, ultimo ? ultimo.nivel : 0);
+      agregarPunto(bloque.proyectoId, seccion.nombre, texto, ultimo ? ultimo.nivel : 0);
     }
   };
   campo.addEventListener('keydown', (evento) => {
@@ -288,19 +345,36 @@ function campoNuevo(seccion) {
     }
   });
   campo.addEventListener('blur', guardar);
-  return h('li', { class: 'reunion-punto reunion-punto--nuevo', 'data-nuevo': seccion.nombre },
-    h('span', { class: 'reunion-punto__mas', 'aria-hidden': 'true' }, '+'), campo);
+  return h('li', {
+    class: 'reunion-punto reunion-punto--nuevo',
+    'data-nuevo': datoNuevo(bloque.proyectoId, seccion.nombre)
+  }, h('span', { class: 'reunion-punto__mas', 'aria-hidden': 'true' }, '+'), campo);
 }
 
-function tarjetaSeccion(seccion) {
+function tarjetaSeccion(bloque, seccion) {
   const hechos = seccion.puntos.filter((punto) => punto.hecho).length;
-  return h('section', { class: 'panel reunion-seccion' },
-    h('h3', { class: 'reunion-seccion__titulo' },
+  return h('section', { class: 'reunion-seccion' },
+    h('h4', { class: 'reunion-seccion__titulo' },
       h('span', {}, seccion.nombre),
-      h('span', { class: 'reunion-seccion__cuenta' }, `${hechos}/${seccion.puntos.length}`)),
+      seccion.puntos.length > 0 && h('span', { class: 'reunion-seccion__cuenta' }, `${hechos}/${seccion.puntos.length}`)),
     h('ul', { class: 'reunion-seccion__puntos' },
-      seccion.puntos.map((punto, indice) => filaPunto(seccion, indice, punto)),
-      campoNuevo(seccion)));
+      seccion.puntos.map((punto, indice) => filaPunto(bloque, seccion, indice, punto)),
+      campoNuevo(bloque, seccion)));
+}
+
+function tarjetaBloque(bloque) {
+  return h('article', { class: 'panel reunion-bloque', 'data-proyecto': bloque.proyectoId ?? 'sin' },
+    h('header', { class: 'reunion-bloque__cabecera' },
+      h('div', { class: 'reunion-bloque__titulos' },
+        bloque.espacio && h('span', { class: 'encabezado__ruta' }, bloque.espacio),
+        h('h3', {}, bloque.proyecto)),
+      bloque.proyectoId !== null && h('button', {
+        type: 'button',
+        class: 'boton boton--secundario boton--chico',
+        'aria-label': `Quitar el proyecto ${bloque.proyecto}`,
+        onclick: () => quitarProyecto(bloque)
+      }, 'Quitar')),
+    bloque.secciones.map((seccion) => tarjetaSeccion(bloque, seccion)));
 }
 
 function pintarEditor() {
@@ -356,7 +430,10 @@ function pintarEditor() {
           'aria-valuenow': String(avance)
         }, relleno),
         h('span', { class: 'reunion-avance__texto' }, `${reunion.hechos} de ${reunion.total} · ${avance}%`)),
-      reunion.secciones.map(tarjetaSeccion)));
+      reunion.bloques.length === 0 && h('p', { class: 'vacio' },
+        'Agrega los proyectos que se tocaron en esta reunión y captura sus logros, acuerdos y pendientes.'),
+      reunion.bloques.map(tarjetaBloque),
+      h('button', { type: 'button', class: 'boton boton--secundario reunion-agregar', onclick: agregarProyecto }, '+ Agregar proyecto')));
   enfocarPendiente();
 }
 

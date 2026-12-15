@@ -873,7 +873,11 @@ fieldset.campo legend { padding: 0; margin-bottom: 6px; }
 .reunion-avance { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .reunion-avance .progreso { flex: 1; }
 .reunion-avance__texto { font-size: 0.8125rem; font-weight: 600; color: var(--yi-azul); white-space: nowrap; }
-.reunion-seccion { margin-bottom: 14px; }
+.reunion-bloque { margin-bottom: 16px; display: flex; flex-direction: column; gap: 14px; }
+.reunion-bloque__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--yi-borde-suave); }
+.reunion-bloque__titulos h3 { font-size: 1.0625rem; color: var(--yi-azul); }
+.reunion-agregar { align-self: flex-start; }
+.reunion-seccion { margin: 0; }
 .reunion-seccion__titulo { display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--yi-gris); margin-bottom: 8px; }
 .reunion-seccion__cuenta { font-weight: 600; color: var(--yi-azul); }
 .reunion-seccion__puntos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Reunión completa con todas las secciones de su plantilla, aunque estén vacías.
+ * Reunión completa: un bloque por proyecto agregado, cada uno con todas sus secciones aunque estén vacías.
  */
 public record ReunionResponse(
         Long id,
@@ -14,5 +14,5 @@ public record ReunionResponse(
         LocalDate fecha,
         int total,
         int hechos,
-        List<SeccionResponse> secciones) {
+        List<BloqueResponse> bloques) {
 }

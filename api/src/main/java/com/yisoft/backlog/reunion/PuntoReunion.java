@@ -14,7 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Punto de una sección de reunión: una línea de texto que se marca como hecha y puede sangrarse hasta dos niveles.
+ * Punto de una sección de reunión, opcionalmente de un proyecto: una línea de texto que se marca como hecha y puede sangrarse hasta dos niveles.
  */
 @Entity
 @Table(name = "reunion_punto")
@@ -29,6 +29,9 @@ public class PuntoReunion {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "reunion_id")
     private Reunion reunion;
+
+    @Column(name = "proyecto_id")
+    private Long proyectoId;
 
     @Column(nullable = false, length = 60)
     private String seccion;
@@ -45,8 +48,9 @@ public class PuntoReunion {
     @Column(nullable = false)
     private int nivel;
 
-    PuntoReunion(Reunion reunion, String seccion, int orden, String texto, int nivel) {
+    PuntoReunion(Reunion reunion, Long proyectoId, String seccion, int orden, String texto, int nivel) {
         this.reunion = reunion;
+        this.proyectoId = proyectoId;
         this.seccion = seccion;
         this.orden = orden;
         this.texto = texto;

@@ -2,26 +2,32 @@ package com.yisoft.backlog.reunion;
 
 import com.yisoft.backlog.common.error.RecursoNoEncontradoException;
 import com.yisoft.backlog.common.error.RegistroInvalidoException;
+import com.yisoft.backlog.proyecto.Proyecto;
+import com.yisoft.backlog.proyecto.ProyectoRepository;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Casos de uso de reuniones: listar y buscar, crear con la plantilla de su tipo (el daily del día y el weekly de la
- * semana no se duplican), renombrar, eliminar y gestionar los puntos de cada sección.
+ * semana no se duplican), renombrar, eliminar, agregar o quitar proyectos y gestionar los puntos de cada sección.
  */
 @Service
 @RequiredArgsConstructor
 public class ReunionService {
 
     private final ReunionRepository reunionRepository;
+    private final ProyectoRepository proyectoRepository;
     private final ReunionMapper reunionMapper;
     private final Clock clock;
 
@@ -36,7 +42,7 @@ public class ReunionService {
 
     @Transactional(readOnly = true)
     public ReunionResponse consultar(Long id) {
-        return reunionMapper.aResponse(obtener(id));
+        return respuesta(obtener(id));
     }
 
     @Transactional
@@ -44,20 +50,20 @@ public class ReunionService {
         LocalDate fecha = solicitud.fecha() != null ? solicitud.fecha() : LocalDate.now(clock);
         Optional<Reunion> existente = periodica(solicitud.tipo(), fecha);
         if (existente.isPresent()) {
-            return new ReunionCreada(reunionMapper.aResponse(existente.get()), false);
+            return new ReunionCreada(respuesta(existente.get()), false);
         }
         String titulo = solicitud.titulo() == null || solicitud.titulo().isBlank()
                 ? solicitud.tipo().tituloPorDefecto(fecha)
                 : solicitud.titulo().strip();
         Reunion reunion = reunionRepository.save(new Reunion(solicitud.tipo(), titulo, fecha));
-        return new ReunionCreada(reunionMapper.aResponse(reunion), true);
+        return new ReunionCreada(respuesta(reunion), true);
     }
 
     @Transactional
     public ReunionResponse actualizar(Long id, ReunionActualizarRequest solicitud) {
         Reunion reunion = obtener(id);
         reunion.renombrar(solicitud.titulo().strip(), solicitud.fecha());
-        return reunionMapper.aResponse(reunion);
+        return respuesta(reunion);
     }
 
     @Transactional
@@ -68,16 +74,19 @@ public class ReunionService {
     @Transactional
     public ReunionResponse agregarPunto(Long id, PuntoRequest solicitud) {
         Reunion reunion = obtener(id);
-        if (!reunion.getTipo().admiteSeccion(solicitud.seccion())) {
-            throw new RegistroInvalidoException("La sección no existe en este tipo de reunión.");
+        if (!TipoReunion.admiteSeccion(solicitud.seccion())) {
+            throw new RegistroInvalidoException("La sección no existe.");
+        }
+        if (!reunion.tieneProyecto(solicitud.proyectoId())) {
+            throw new RegistroInvalidoException("El proyecto no está agregado a esta reunión.");
         }
         if (reunion.total() >= Reunion.MAXIMO_PUNTOS) {
             throw new RegistroInvalidoException("Una reunión admite como máximo " + Reunion.MAXIMO_PUNTOS + " puntos.");
         }
-        reunion.agregarPunto(solicitud.seccion(), solicitud.texto().strip(),
+        reunion.agregarPunto(solicitud.proyectoId(), solicitud.seccion(), solicitud.texto().strip(),
                 solicitud.nivel() == null ? 0 : solicitud.nivel());
         reunionRepository.flush();
-        return reunionMapper.aResponse(reunion);
+        return respuesta(reunion);
     }
 
     @Transactional
@@ -88,14 +97,39 @@ public class ReunionService {
             throw new RegistroInvalidoException("El texto del punto no puede estar vacío.");
         }
         punto(reunion, puntoId).editar(texto, solicitud.hecho(), solicitud.nivel());
-        return reunionMapper.aResponse(reunion);
+        return respuesta(reunion);
     }
 
     @Transactional
     public ReunionResponse eliminarPunto(Long id, Long puntoId) {
         Reunion reunion = obtener(id);
         reunion.getPuntos().remove(punto(reunion, puntoId));
-        return reunionMapper.aResponse(reunion);
+        return respuesta(reunion);
+    }
+
+    @Transactional
+    public ReunionResponse agregarProyecto(Long id, ProyectoReunionRequest solicitud) {
+        Reunion reunion = obtener(id);
+        if (!proyectoRepository.existsById(solicitud.proyectoId())) {
+            throw new RecursoNoEncontradoException("El proyecto " + solicitud.proyectoId() + " no existe.");
+        }
+        reunion.agregarProyecto(solicitud.proyectoId());
+        return respuesta(reunion);
+    }
+
+    @Transactional
+    public ReunionResponse quitarProyecto(Long id, Long proyectoId) {
+        Reunion reunion = obtener(id);
+        if (!reunion.quitarProyecto(proyectoId)) {
+            throw new RecursoNoEncontradoException("El proyecto " + proyectoId + " no está en esta reunión.");
+        }
+        return respuesta(reunion);
+    }
+
+    private ReunionResponse respuesta(Reunion reunion) {
+        Map<Long, Proyecto> proyectos = proyectoRepository.findAllById(reunion.getProyectoIds()).stream()
+                .collect(Collectors.toMap(Proyecto::getId, Function.identity()));
+        return reunionMapper.aResponse(reunion, proyectos);
     }
 
     private Optional<Reunion> periodica(TipoReunion tipo, LocalDate fecha) {

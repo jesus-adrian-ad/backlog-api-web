@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints de reuniones: listado y búsqueda, alta desde plantilla, renombrado, eliminación y gestión de puntos.
+ * Endpoints de reuniones: listado y búsqueda, alta desde plantilla, renombrado, eliminación, proyectos de la reunión y gestión de puntos.
  */
 @RestController
 @RequestMapping("/api/v1/reuniones")
@@ -53,6 +53,17 @@ public class ReunionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void eliminar(@PathVariable Long id) {
         reunionService.eliminar(id);
+    }
+
+    @PostMapping("/{id}/proyectos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReunionResponse agregarProyecto(@PathVariable Long id, @Valid @RequestBody ProyectoReunionRequest solicitud) {
+        return reunionService.agregarProyecto(id, solicitud);
+    }
+
+    @DeleteMapping("/{id}/proyectos/{proyectoId}")
+    public ReunionResponse quitarProyecto(@PathVariable Long id, @PathVariable Long proyectoId) {
+        return reunionService.quitarProyecto(id, proyectoId);
     }
 
     @PostMapping("/{id}/puntos")
