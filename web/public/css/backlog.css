@@ -859,3 +859,37 @@ fieldset.campo legend { padding: 0; margin-bottom: 6px; }
   }
   .lateral { box-sizing: border-box; }
 }
+
+.chip-reunion { display: inline-flex; align-items: center; font-size: 0.6875rem; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--yi-borde-suave); color: var(--yi-tinta-media); }
+.chip-reunion--daily { background: var(--yi-verde-claro); color: var(--yi-verde-texto); }
+.chip-reunion--weekly { background: var(--yi-azul-claro); color: var(--yi-azul); }
+.chip-reunion--puntual { background: var(--yi-naranja-claro); color: var(--yi-naranja-texto); }
+.chip-reunion--uno { background: var(--yi-rojo-claro); color: var(--yi-rojo-texto); }
+
+.reunion-altas { display: flex; flex-wrap: wrap; gap: 6px; }
+.reunion-filtro-movil { display: none; }
+.reunion-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+.reunion-fecha { min-height: 36px; border: 1px solid var(--yi-campo); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 0.875rem; color: var(--yi-tinta); background: #FFFFFF; }
+.reunion-avance { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.reunion-avance .progreso { flex: 1; }
+.reunion-avance__texto { font-size: 0.8125rem; font-weight: 600; color: var(--yi-azul); white-space: nowrap; }
+.reunion-seccion { margin-bottom: 14px; }
+.reunion-seccion__titulo { display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--yi-gris); margin-bottom: 8px; }
+.reunion-seccion__cuenta { font-weight: 600; color: var(--yi-azul); }
+.reunion-seccion__puntos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.reunion-punto { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.reunion-punto__casilla { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; cursor: pointer; }
+.reunion-punto__casilla input { width: 18px; height: 18px; margin: 0; accent-color: var(--yi-azul); }
+.reunion-punto__texto { flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; padding: 6px 8px; font: inherit; font-size: 0.9375rem; color: var(--yi-tinta); }
+.reunion-punto__texto:hover { border-color: var(--yi-borde); }
+.reunion-punto__texto:focus { outline: 2px solid var(--yi-azul); outline-offset: 0; background: #FFFFFF; }
+.reunion-punto:has(input[type="checkbox"]:checked) .reunion-punto__texto { text-decoration: line-through; color: var(--yi-gris); }
+.reunion-punto__quitar { border: 0; background: transparent; color: var(--yi-gris-claro); font-size: 1.125rem; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; opacity: 0; }
+.reunion-punto:hover .reunion-punto__quitar, .reunion-punto__quitar:focus-visible { opacity: 1; }
+.reunion-punto__quitar:hover { background: var(--yi-rojo-claro); color: var(--yi-rojo-texto); }
+.reunion-punto--nuevo .reunion-punto__texto { color: var(--yi-gris); }
+.reunion-punto__mas { width: 28px; text-align: center; color: var(--yi-gris-claro); font-weight: 700; flex: none; }
+
+@media (max-width: 760px) {
+  .reunion-filtro-movil { display: block; min-height: 40px; }
+}
