@@ -848,3 +848,14 @@ fieldset.campo legend { padding: 0; margin-bottom: 6px; }
 .repaso__tarjeta > .seccion-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .repaso__enunciado--pregunta { font-weight: 600; }
 .repaso__enunciado--pregunta .md-codigo { font-weight: 400; }
+
+@media (min-width: 761px) {
+  .riel, .lateral {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .lateral { box-sizing: border-box; }
+}
